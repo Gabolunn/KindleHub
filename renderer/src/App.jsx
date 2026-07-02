@@ -48,14 +48,14 @@ export default function App() {
 
         <div className="sidebar-footer">
           <div className="ready-badge" title="El manga se convierte a PDF dentro de la app, sin instalar nada">
-            ✓ Listo para usar (PDF integrado)
+            ✓ Listo para usar · PDF integrado
           </div>
-          <div className="tools-label">Mejoras opcionales (MOBI/preview):</div>
+          <div className="tools-label">Mejoras opcionales</div>
           <ToolDot label="Calibre" ok={tools?.calibre?.available} />
           <ToolDot label="KCC" ok={tools?.kcc?.available} />
           <ToolDot label="Previewer" ok={tools?.previewer?.available} />
           <div className={`kindle-usb ${kindleConnected ? 'on' : 'off'}`}>
-            {kindleConnected ? `🔌 Kindle conectado (${usbDrives[0].label})` : '🔌 Kindle no conectado'}
+            {kindleConnected ? `Kindle conectado (${usbDrives[0].label})` : 'Kindle no conectado'}
           </div>
         </div>
       </aside>

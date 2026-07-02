@@ -79,7 +79,7 @@ export default function Libros() {
       </header>
 
       <div className="books-notice">
-        <span className="notice-icon">ℹ️</span>
+        <span className="notice-icon">※</span>
         <span>
           Estas fuentes contienen libros <strong>de dominio público</strong> (autores clásicos). Libros modernos con derechos de
           autor —Harry Potter, Game of Thrones, etc.— no pueden descargarse gratis de forma legal.
@@ -179,6 +179,6 @@ export default function Libros() {
 
 function Cover({ url, alt }) {
   const [err, setErr] = useState(false)
-  if (!url || err) return <div className="cover placeholder">📖</div>
+  if (!url || err) return <div className="cover placeholder" />
   return <img className="cover" src={url} alt={alt} onError={() => setErr(true)} />
 }

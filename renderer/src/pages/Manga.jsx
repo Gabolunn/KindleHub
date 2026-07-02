@@ -385,7 +385,7 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
             <span className="ch-name">{ch.title || ''}</span>
             <span className="ch-lang">{ch.language}</span>
             <span className="ch-size">{ch.pages} pág.</span>
-            <button className="btn small primary ch-dl" onClick={() => onDownloadOne(ch)} disabled={bulk.active} title="Descargar este capítulo">⬇</button>
+            <button className="btn small primary ch-dl" onClick={() => onDownloadOne(ch)} disabled={bulk.active} title="Descargar este capítulo">↓</button>
           </div>
         ))}
       </div>
@@ -408,7 +408,7 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
           {sel.size ? 'Solo descargar' : 'Descargar todo'}
         </button>
         <button className="btn primary" disabled={bulk.active || !chapters.length} onClick={onSendSel}>
-          {kindleConnected ? '⬇ Enviar al Kindle' : '✉ Enviar al Kindle'}
+          {kindleConnected ? 'Enviar al Kindle · USB' : 'Enviar al Kindle · Email'}
         </button>
       </div>
     </>

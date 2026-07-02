@@ -125,7 +125,7 @@ export default function Biblioteca() {
     const st = STATUS_LABEL[it.status] || STATUS_LABEL.descargado
     return (
       <div key={it.id} className="lib-row">
-        <div className="lib-type">{it.type === 'manga' ? '📚' : '📖'}</div>
+        <div className="lib-type" title={it.type === 'manga' ? 'Manga' : 'Libro'}>{it.type === 'manga' ? 'M' : 'L'}</div>
         <div className="lib-main">
           <div className="lib-title" title={it.title}>{it.title}</div>
           <div className="lib-sub">
@@ -135,20 +135,20 @@ export default function Biblioteca() {
         </div>
         <span className={`status ${st.cls}`}>{st.text}</span>
         <div className="lib-actions">
-          <button className="btn small primary" onClick={() => ver(it)} title="Ver dentro de la app">👁 Ver</button>
+          <button className="btn small primary" onClick={() => ver(it)} title="Ver dentro de la app">Ver</button>
           {kindleConnected && (
             <button className="btn small" disabled={busy === it.id} onClick={() => copyUsb(it)} title="Copiar al Kindle por USB">
-              {busy === it.id ? '…' : '🔌 USB'}
+              {busy === it.id ? '…' : 'USB'}
             </button>
           )}
           <button className="btn small" disabled={busy === it.id} onClick={() => send(it)} title="Enviar por email al Kindle">
-            {busy === it.id ? 'Enviando…' : '✉ Email'}
+            {busy === it.id ? 'Enviando…' : 'Email'}
           </button>
           {previewerOk && (
-            <button className="btn small ghost" onClick={() => preview(it)} title="Previsualizar en Kindle Previewer">🔎</button>
+            <button className="btn small ghost" onClick={() => preview(it)} title="Previsualizar en Kindle Previewer">Vista</button>
           )}
-          <button className="btn small ghost" onClick={() => window.api.library.openFolder(it.id)} title="Abrir carpeta">📁</button>
-          <button className="btn small ghost danger" onClick={() => remove(it)} title="Eliminar">🗑</button>
+          <button className="btn small ghost" onClick={() => window.api.library.openFolder(it.id)} title="Abrir carpeta">Carpeta</button>
+          <button className="btn small ghost danger" onClick={() => remove(it)} title="Eliminar">✕</button>
         </div>
       </div>
     )
@@ -180,9 +180,9 @@ export default function Biblioteca() {
 
       <div className="usb-bar">
         {kindleConnected ? (
-          <span className="usb-on">🔌 Kindle conectado: {usbDrives.map((d) => d.label).join(', ')}</span>
+          <span className="usb-on">Kindle conectado: {usbDrives.map((d) => d.label).join(', ')}</span>
         ) : (
-          <span className="usb-off">🔌 Conecta tu Kindle por USB para copiar directamente</span>
+          <span className="usb-off">Conecta tu Kindle por USB para copiar directamente</span>
         )}
         <button className="btn small ghost" onClick={refreshUsb}>Actualizar</button>
       </div>
@@ -199,10 +199,10 @@ export default function Biblioteca() {
               <div key={g.key} className="series-group">
                 <div className="series-head" onClick={() => toggleGroup(g.key)}>
                   <span className="series-chevron">{open ? '▾' : '▸'}</span>
-                  <span className="lib-type">{g.type === 'manga' ? '📚' : '📖'}</span>
+                  <span className="lib-type" title={g.type === 'manga' ? 'Manga' : 'Libro'}>{g.type === 'manga' ? 'M' : 'L'}</span>
                   <span className="series-title">{g.title}</span>
                   <span className="series-count">{g.items.length} caps{sent ? ` · ${sent} enviados` : ''}</span>
-                  <button className="btn small ghost danger" onClick={(e) => { e.stopPropagation(); removeSeries(g) }} title="Eliminar serie">🗑</button>
+                  <button className="btn small ghost danger" onClick={(e) => { e.stopPropagation(); removeSeries(g) }} title="Eliminar serie">✕</button>
                 </div>
                 {open && <div className="series-items">{g.items.map((it) => LibRow(it))}</div>}
               </div>
