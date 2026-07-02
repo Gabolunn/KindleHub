@@ -14,6 +14,7 @@ export default function Biblioteca() {
   const [filterType, setFilterType] = useState('todos')
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(null) // id en proceso
+  const [checking, setChecking] = useState(null) // serie buscando caps nuevos
   const [expanded, setExpanded] = useState(() => new Set())
   const kindleConnected = usbDrives && usbDrives.length > 0
   const previewerOk = tools?.previewer?.available
@@ -111,6 +112,57 @@ export default function Biblioteca() {
     }
   }
 
+  // Busca capítulos con número mayor al último descargado, probando todas las fuentes.
+  const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  async function checkNewChapters(g) {
+    setChecking(g.key)
+    try {
+      const maxCh = Math.max(...g.items.map(chapNum))
+      const sources = await window.api.manga.sources()
+      let found = null
+      for (const src of sources) {
+        try {
+          const res = await window.api.manga.search(g.title, src.id)
+          const match =
+            res.find((r) => norm(r.title) === norm(g.title)) ||
+            res.find((r) => norm(r.title).includes(norm(g.title)) || norm(g.title).includes(norm(r.title)))
+          if (!match) continue
+          const chapters = await window.api.manga.chapters(match.id, { source: src.id, languages: ['es-la', 'es', 'en'] })
+          if (chapters.length) { found = { chapters, coverUrl: match.coverUrl }; break }
+        } catch { /* siguiente fuente */ }
+      }
+      if (!found) { toast(`No encontré "${g.title}" en las fuentes.`, 'info'); return }
+
+      const nuevos = found.chapters
+        .filter((c) => { const n = parseFloat(c.chapter); return !isNaN(n) && n > maxCh })
+        .sort((a, b) => parseFloat(a.chapter) - parseFloat(b.chapter))
+      if (!nuevos.length) { toast(`"${g.title}" está al día (último: Cap. ${maxCh}).`, 'success'); return }
+
+      if (!confirm(`Hay ${nuevos.length} capítulos nuevos de "${g.title}" (Cap. ${nuevos[0].chapter} → ${nuevos[nuevos.length - 1].chapter}).\n\n¿Descargarlos ahora?`)) return
+      toast(`Descargando ${nuevos.length} capítulos nuevos…`, 'info')
+      let ok = 0
+      for (const ch of nuevos) {
+        try {
+          await window.api.manga.download({
+            chapterId: ch.id,
+            source: ch.source,
+            mangaTitle: g.title,
+            chapterNumber: ch.chapter,
+            chapterLang: ch.language,
+            pages: ch.pages,
+            coverUrl: found.coverUrl || ''
+          })
+          ok++
+        } catch { /* seguir con el resto */ }
+      }
+      toast(`"${g.title}": ${ok} de ${nuevos.length} capítulos nuevos descargados.`, ok ? 'success' : 'error', 7000)
+    } catch (err) {
+      toast('Error buscando capítulos nuevos: ' + err.message, 'error')
+    } finally {
+      setChecking(null)
+    }
+  }
+
   async function removeSeries(g) {
     if (!confirm(`¿Eliminar la serie "${g.title}" completa (${g.items.length} capítulos)?\n\nSe borrarán también los archivos del disco.`)) return
     try {
@@ -202,6 +254,16 @@ export default function Biblioteca() {
                   <span className="lib-type" title={g.type === 'manga' ? 'Manga' : 'Libro'}>{g.type === 'manga' ? 'M' : 'L'}</span>
                   <span className="series-title">{g.title}</span>
                   <span className="series-count">{g.items.length} caps{sent ? ` · ${sent} enviados` : ''}</span>
+                  {g.type === 'manga' && (
+                    <button
+                      className="btn small ghost"
+                      disabled={checking === g.key}
+                      onClick={(e) => { e.stopPropagation(); checkNewChapters(g) }}
+                      title="Buscar capítulos nuevos en las fuentes"
+                    >
+                      {checking === g.key ? 'Buscando…' : '¿Nuevos?'}
+                    </button>
+                  )}
                   <button className="btn small ghost danger" onClick={(e) => { e.stopPropagation(); removeSeries(g) }} title="Eliminar serie">✕</button>
                 </div>
                 {open && <div className="series-items">{g.items.map((it) => LibRow(it))}</div>}

@@ -82,7 +82,35 @@ a:hover { color: var(--primary); }
 :focus-visible { outline: 1.5px solid var(--primary); outline-offset: 2px; }
 
 /* ---------- Shell ---------- */
-.app { display: grid; grid-template-columns: 236px 1fr; height: 100vh; overflow: hidden; }
+.shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* barra de título propia (frame:false) */
+.titlebar {
+  height: 34px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 9px;
+  background: var(--titlebar); border-bottom: 1px solid var(--rule);
+  padding-left: 13px; user-select: none;
+}
+.tb-mark {
+  width: 16px; height: 16px; border-radius: 2px; background: var(--primary);
+  display: grid; place-items: center;
+  font-family: var(--serif); font-size: 10px; font-weight: 800; color: var(--on-primary);
+  transform: rotate(-4deg);
+  -webkit-app-region: drag;
+}
+.tb-title { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted2); -webkit-app-region: drag; }
+.tb-drag { flex: 1; align-self: stretch; -webkit-app-region: drag; }
+.tb-controls { display: flex; align-self: stretch; }
+.tb-btn {
+  width: 44px; height: 100%; border: none; background: transparent;
+  color: var(--muted2); font-size: 11px; font-family: var(--ui);
+  -webkit-app-region: no-drag;
+  transition: background .12s, color .12s;
+}
+.tb-btn:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.tb-btn.tb-close:hover { background: var(--primary); color: var(--on-primary); }
+
+.app { display: grid; grid-template-columns: 236px 1fr; flex: 1; min-height: 0; overflow: hidden; }
 
 .sidebar {
   position: relative;
@@ -315,7 +343,7 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
   border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden;
   box-shadow: var(--shadow);
 }
-.results-col { background: var(--rail); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: calc(100vh - 176px); }
+.results-col { background: var(--rail); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: calc(100vh - 210px); }
 .results-col .col-search { padding: 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--rule); }
 .results-col .col-search .source-select { width: 100%; height: 36px; }
 .col-search-row { display: flex; gap: 8px; }
@@ -330,7 +358,7 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
   padding: 11px 16px; font-family: var(--mono); font-size: 9.5px; color: var(--muted2);
   text-transform: uppercase; letter-spacing: .16em; border-bottom: 1px solid var(--rule);
 }
-.result-list { flex: 1; overflow-y: auto; padding: 6px 0; max-height: calc(100vh - 258px); }
+.result-list { flex: 1; overflow-y: auto; padding: 6px 0; max-height: calc(100vh - 292px); }
 .result-item {
   position: relative; display: flex; gap: 12px; padding: 11px 16px;
   border: none; border-bottom: 1px solid var(--bd);
@@ -344,7 +372,7 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
 .result-title { font-family: var(--serif); font-size: 14.5px; font-weight: 600; line-height: 1.25; color: var(--text); }
 .result-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 4px; letter-spacing: .03em; }
 
-.ficha { background: var(--bg); display: flex; flex-direction: column; min-height: calc(100vh - 176px); }
+.ficha { background: var(--bg); display: flex; flex-direction: column; min-height: calc(100vh - 210px); }
 .ficha-empty {
   display: grid; place-items: center; color: var(--muted); min-height: 320px; padding: 40px;
   text-align: center; font-family: var(--serif); font-style: italic; font-size: 15px;
@@ -399,7 +427,7 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
 .galeria {
   display: grid; grid-template-columns: 1fr 330px; gap: 0;
   border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden;
-  box-shadow: var(--shadow); min-height: calc(100vh - 176px);
+  box-shadow: var(--shadow); min-height: calc(100vh - 210px);
 }
 .gallery-main { padding: 26px 30px; min-width: 0; }
 .gallery-main .searchbar { margin-bottom: 16px; }

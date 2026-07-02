@@ -4,6 +4,11 @@ import { contextBridge, ipcRenderer } from 'electron'
 const EVENT_CHANNELS = ['progress', 'library:changed', 'watch:event', 'toast']
 
 const api = {
+  win: {
+    minimize: () => ipcRenderer.invoke('win:minimize'),
+    maximize: () => ipcRenderer.invoke('win:maximize'),
+    close: () => ipcRenderer.invoke('win:close')
+  },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     set: (patch) => ipcRenderer.invoke('settings:set', patch)

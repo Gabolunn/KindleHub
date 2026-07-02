@@ -23,6 +23,17 @@ export default function App() {
   const hideTray = page === 'manga' && (settings?.mangaLayout || 'explorar') === 'galeria'
 
   return (
+    <div className="shell">
+      <div className="titlebar">
+        <span className="tb-mark">K</span>
+        <span className="tb-title">KindleHub</span>
+        <span className="tb-drag" />
+        <div className="tb-controls">
+          <button className="tb-btn" title="Minimizar" onClick={() => window.api.win.minimize()}>─</button>
+          <button className="tb-btn" title="Maximizar" onClick={() => window.api.win.maximize()}>□</button>
+          <button className="tb-btn tb-close" title="Cerrar" onClick={() => window.api.win.close()}>✕</button>
+        </div>
+      </div>
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
@@ -69,6 +80,7 @@ export default function App() {
 
       {!hideTray && <DownloadsTray />}
       <Toaster />
+    </div>
     </div>
   )
 }

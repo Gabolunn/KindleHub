@@ -21,10 +21,11 @@ function createWindow() {
     height: 780,
     minWidth: 900,
     minHeight: 620,
-    backgroundColor: '#0f1115',
+    backgroundColor: '#191510',
     title: 'KindleHub',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
+    frame: false, // barra de título propia, integrada al diseño
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
       sandbox: false,

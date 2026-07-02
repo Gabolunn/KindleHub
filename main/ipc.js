@@ -85,6 +85,16 @@ export function registerIpc(getWindow) {
     return res
   })
 
+  // ---------- Ventana (barra de título propia) ----------
+  ipcMain.handle('win:minimize', () => getWin()?.minimize())
+  ipcMain.handle('win:maximize', () => {
+    const w = getWin()
+    if (!w) return false
+    w.isMaximized() ? w.unmaximize() : w.maximize()
+    return w.isMaximized()
+  })
+  ipcMain.handle('win:close', () => getWin()?.close())
+
   // ---------- Sistema / diálogos / herramientas ----------
   ipcMain.handle('dialog:pickFolder', async () => {
     const res = await dialog.showOpenDialog(getWin(), { properties: ['openDirectory'] })
