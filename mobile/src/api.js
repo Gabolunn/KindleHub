@@ -1,0 +1,158 @@
+import { Preferences } from '@capacitor/preferences'
+import { getConnector, searchAll, popular, norm } from './connectors.js'
+import { fetchImageDataUrl } from './net.js'
+
+// Implementa la MISMA interfaz que window.api del escritorio, para que los
+// componentes React (Inicio, Manga, Reader…) funcionen sin cambios. La red va
+// por CapacitorHttp y la persistencia por Capacitor Preferences.
+
+// ---------- persistencia de tracking ----------
+const TRACK_KEY = 'kh-tracking'
+let trackCache = null
+async function loadTrack() {
+  if (trackCache) return trackCache
+  try {
+    const { value } = await Preferences.get({ key: TRACK_KEY })
+    trackCache = value ? JSON.parse(value) : {}
+  } catch { trackCache = {} }
+  trackCache.follows ||= {}
+  trackCache.progress ||= {}
+  trackCache.read ||= {}
+  return trackCache
+}
+async function saveTrack() {
+  try { await Preferences.set({ key: TRACK_KEY, value: JSON.stringify(trackCache) }) } catch { /* noop */ }
+}
+
+// ---------- persistencia de settings ----------
+const SET_KEY = 'kh-settings'
+const SETTINGS_DEFAULTS = { mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false }
+async function loadSettings() {
+  try {
+    const { value } = await Preferences.get({ key: SET_KEY })
+    return { ...SETTINGS_DEFAULTS, ...(value ? JSON.parse(value) : {}) }
+  } catch { return { ...SETTINGS_DEFAULTS } }
+}
+
+// ---------- caché de páginas del capítulo abierto (streaming) ----------
+const pageCache = new Map() // chapterId -> { urls, referer }
+
+const noop = () => {}
+const api = {
+  platform: 'mobile',
+
+  settings: {
+    get: () => loadSettings(),
+    set: async (patch) => {
+      const cur = await loadSettings()
+      const next = { ...cur, ...patch }
+      await Preferences.set({ key: SET_KEY, value: JSON.stringify(next) })
+      return next
+    }
+  },
+
+  system: {
+    image: (url, referer) => fetchImageDataUrl(url, referer),
+    tools: () => Promise.resolve({}),
+    pickFolder: () => Promise.resolve(null),
+    pickExe: () => Promise.resolve(null),
+    openPath: () => Promise.resolve(true)
+  },
+
+  manga: {
+    sources: () => Promise.resolve([{ id: 'mangadex', name: 'MangaDex', primary: true, hasLanguages: true }]),
+    search: (query) => searchAll(query),
+    searchAll: (query) => searchAll(query),
+    popular: () => popular(),
+    chapters: (mangaId, opts = {}) => getConnector(opts.source).chapters(mangaId, { languages: opts.languages }),
+    pages: async (payload) => {
+      const conn = getConnector(payload.source)
+      const { urls, referer } = await conn.pages(payload)
+      pageCache.set(payload.chapterId, { urls, referer })
+      if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value)
+      return { count: urls.length }
+    },
+    page: async (chapterId, index) => {
+      const entry = pageCache.get(chapterId)
+      if (!entry) throw new Error('El capítulo aún no está abierto.')
+      return fetchImageDataUrl(entry.urls[index], entry.referer)
+    },
+    download: () => Promise.reject(new Error('La descarga no está disponible en el móvil.'))
+  },
+
+  track: {
+    follows: async () => {
+      const t = await loadTrack()
+      return Object.values(t.follows).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))
+    },
+    isFollowed: async (title) => { const t = await loadTrack(); return !!t.follows[norm(title)] },
+    follow: async (manga, lastSeenMax = 0) => {
+      const t = await loadTrack()
+      const key = norm(manga.title)
+      if (key) {
+        t.follows[key] = { key, title: manga.title, coverUrl: manga.coverUrl || '', mangaId: manga.id, source: manga.source, addedAt: Date.now(), lastSeenMax: lastSeenMax || 0, newCount: 0 }
+        await saveTrack()
+      }
+      return Object.values(t.follows)
+    },
+    unfollow: async (title) => { const t = await loadTrack(); delete t.follows[norm(title)]; await saveTrack(); return Object.values(t.follows) },
+    progress: async () => { const t = await loadTrack(); return Object.values(t.progress).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) },
+    saveProgress: async (p) => {
+      const t = await loadTrack()
+      const key = norm(p.title)
+      if (!key) return
+      t.progress[key] = { ...t.progress[key], ...p, key, updatedAt: Date.now() }
+      const f = t.follows[key]
+      const num = parseFloat(p.chapterNum)
+      if (f && !isNaN(num) && num > (f.lastSeenMax || 0)) { f.lastSeenMax = num; f.newCount = 0 }
+      await saveTrack()
+    },
+    removeProgress: async (title) => { const t = await loadTrack(); delete t.progress[norm(title)]; await saveTrack(); return Object.values(t.progress) },
+    markRead: async (title, chapterNum) => {
+      const t = await loadTrack()
+      const key = norm(title)
+      if (!key || chapterNum == null) return
+      t.read[key] = { ...(t.read[key] || {}), [String(chapterNum)]: true }
+      await saveTrack()
+    },
+    readSet: async (title) => { const t = await loadTrack(); return t.read[norm(title)] || {} },
+    checkNew: async () => {
+      const t = await loadTrack()
+      let totalNew = 0
+      for (const f of Object.values(t.follows)) {
+        try {
+          let chs = []
+          try { chs = await getConnector(f.source).chapters(f.mangaId, { languages: ['es-la', 'es', 'en'] }) } catch { chs = [] }
+          if (!chs.length) {
+            for (const id of ['mangadex', 'inmanga', 'mangamx']) {
+              try {
+                const res = await getConnector(id).search(f.title)
+                const m = res.find((r) => norm(r.title) === norm(f.title))
+                if (!m) continue
+                const c2 = await getConnector(id).chapters(m.id, { languages: ['es-la', 'es', 'en'] })
+                if (c2.length) { chs = c2; f.mangaId = m.id; f.source = id; break }
+              } catch { /* siguiente */ }
+            }
+          }
+          const nc = chs.filter((c) => (parseFloat(c.chapter) || 0) > (f.lastSeenMax || 0)).length
+          f.newCount = nc
+          totalNew += nc
+        } catch { /* siguiente */ }
+      }
+      await saveTrack()
+      return { follows: Object.values(t.follows), totalNew }
+    }
+  },
+
+  // Stubs de funciones de escritorio no aplicables en móvil.
+  library: { list: () => Promise.resolve([]), remove: noop, openFolder: noop, openFile: noop, convert: noop, send: () => Promise.reject(new Error('No disponible en móvil.')) },
+  usb: { list: () => Promise.resolve([]), copy: () => Promise.reject(new Error('No disponible en móvil.')) },
+  preview: { item: noop },
+  reader: { open: noop },
+  email: { test: () => Promise.reject(new Error('No disponible en móvil.')) },
+  watch: { start: noop, stop: noop, status: () => Promise.resolve({ watching: false, folder: '' }) },
+  win: { minimize: noop, maximize: noop, close: noop },
+  on: () => () => {}
+}
+
+export default api

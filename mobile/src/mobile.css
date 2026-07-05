@@ -1,0 +1,85 @@
+/* Overrides móviles sobre el sistema visual «Tinta» del escritorio. */
+
+html, body, #root { height: 100%; overflow: hidden; }
+body { overscroll-behavior: none; }
+
+.m-shell {
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+}
+.m-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* La página reutilizada: menos padding en móvil */
+.m-body .page { padding: 18px 16px 24px; }
+.m-body .page-head { margin-bottom: 18px; padding-bottom: 14px; }
+.m-body .page-head h1 { font-size: 30px; }
+
+/* Barra de pestañas inferior */
+.m-tabs {
+  flex-shrink: 0; display: flex; background: var(--sidebar);
+  border-top: 1px solid var(--rule);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.m-tabs button {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 9px 0 8px; background: transparent; border: none;
+  color: var(--muted2); font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+}
+.m-tabs button.active { color: var(--primary); }
+.m-tab-ico { font-family: var(--serif); font-size: 20px; line-height: 1; }
+.m-tabs button.active .m-tab-ico { color: var(--primary); }
+
+/* Grids reutilizados → columnas móviles */
+.m-body .grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.m-body .cont-row { gap: 12px; }
+.m-body .cont-card { flex-basis: 250px; }
+.m-body .home-sec-head h2 { font-size: 18px; }
+.m-body .home-hero { padding: 18px 18px; gap: 16px; }
+.m-body .home-hero-mark { font-size: 40px; }
+
+/* Overlay de carga (ficha) */
+.m-loading-overlay { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgba(10,7,4,.6); }
+.m-loading-overlay span { width: 34px; height: 34px; border: 2px solid var(--bd3); border-top-color: var(--primary); border-radius: 50%; animation: rdspin .8s linear infinite; }
+
+/* Ficha móvil (pantalla completa) */
+.m-ficha {
+  position: fixed; inset: 0; z-index: 160; background: var(--bg);
+  display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+  animation: pageIn .22s ease both;
+}
+.m-ficha-top { flex-shrink: 0; height: 46px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--rule); background: var(--sidebar); }
+.m-ficha-scroll { flex: 1; overflow-y: auto; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
+.m-ficha-head { display: flex; gap: 16px; }
+.m-ficha-head .cover.big { width: 118px; height: 172px; }
+.m-ficha-meta { flex: 1; min-width: 0; }
+.m-ficha-title { font-size: 22px; line-height: 1.15; color: var(--text); }
+.m-ficha-status { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-top: 6px; }
+.m-ficha .ficha-stats { margin-top: 14px; }
+.m-ficha .ficha-stat { padding: 0 14px; }
+.m-ficha .ficha-cta { margin: 18px 0; }
+.m-ficha .ficha-cta .btn { flex: 1; height: 46px; }
+.m-ficha-chtitle { font-size: 16px; color: var(--text2); margin: 18px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+
+.m-ch-list { display: flex; flex-direction: column; }
+.m-ch-row {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 14px 6px; background: transparent; border: none; border-bottom: 1px solid var(--bd);
+  text-align: left; color: var(--text2);
+}
+.m-ch-row:active { background: rgba(255,255,255,.03); }
+.m-ch-row.read .m-ch-num { color: var(--muted3); }
+.m-ch-num { font-family: var(--serif); font-size: 15px; color: var(--text); flex-shrink: 0; }
+.m-ch-pages { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--muted2); }
+.m-ch-go { color: var(--primary); font-size: 18px; }
+.m-ch-row .ch-read-mark { color: var(--green); }
+
+/* Lector reutilizado: respeta la safe-area inferior */
+.rd-bottom { padding-bottom: env(safe-area-inset-bottom); height: calc(52px + env(safe-area-inset-bottom)); }
+.rd-zone { width: 34%; } /* zonas de toque más amplias */
+/* En móvil el ajuste por defecto conviene "ancho" para lectura vertical cómoda */
+
+@media (max-width: 380px) {
+  .m-body .grid { grid-template-columns: repeat(2, 1fr); }
+}

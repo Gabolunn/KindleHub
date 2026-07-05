@@ -5,3 +5,8 @@ _design_import/
 *.log
 .DS_Store
 .vite/
+
+# Móvil (Capacitor): la plataforma Android se regenera; no se versiona
+mobile/android/
+mobile/dist/
+mobile/node_modules/

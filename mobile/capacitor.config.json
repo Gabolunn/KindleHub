@@ -1,0 +1,13 @@
+{
+  "appId": "com.kindlehub.manga",
+  "appName": "KindleHub Manga",
+  "webDir": "dist",
+  "backgroundColor": "#14100b",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "StatusBar": { "overlaysWebView": false, "style": "DARK", "backgroundColor": "#14100b" }
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

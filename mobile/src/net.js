@@ -1,0 +1,83 @@
+import { CapacitorHttp } from '@capacitor/core'
+
+// Capa de red para el móvil. CapacitorHttp ejecuta las peticiones desde el
+// código NATIVO de Android (OkHttp), no desde el WebView, lo que evita CORS y
+// usa el DNS del sistema (Android suele traer "DNS privado" con DoH, así que el
+// bloqueo DNS del ISP normalmente no aplica en el teléfono).
+
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
+
+/** Serializa params respetando arrays como `clave[]=a&clave[]=b` (MangaDex). */
+export function qs(params = {}) {
+  const parts = []
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null) continue
+    if (Array.isArray(v)) for (const item of v) parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(item)}`)
+    else parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+  }
+  return parts.length ? '?' + parts.join('&') : ''
+}
+
+export async function getText(url, { headers = {}, referer } = {}) {
+  const res = await CapacitorHttp.request({
+    method: 'GET',
+    url,
+    headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
+    responseType: 'text'
+  })
+  return typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+}
+
+export async function getJson(url, { headers = {}, referer } = {}) {
+  const res = await CapacitorHttp.request({
+    method: 'GET',
+    url,
+    headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
+    responseType: 'json'
+  })
+  return typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+}
+
+export async function postForm(url, bodyObj, { headers = {}, referer } = {}) {
+  const body = Object.entries(bodyObj).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')
+  const res = await CapacitorHttp.request({
+    method: 'POST',
+    url,
+    headers: {
+      'User-Agent': UA,
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-Requested-With': 'XMLHttpRequest',
+      ...(referer ? { Referer: referer } : {}),
+      ...headers
+    },
+    data: body,
+    responseType: 'text'
+  })
+  return typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+}
+
+const imgCache = new Map()
+
+/** Descarga una imagen por HTTP nativo y la devuelve como data URL (base64). */
+export async function fetchImageDataUrl(url, referer = 'https://mangadex.org/') {
+  if (!url) return ''
+  if (imgCache.has(url)) return imgCache.get(url)
+  try {
+    const res = await CapacitorHttp.request({
+      method: 'GET',
+      url,
+      headers: { 'User-Agent': UA, Referer: referer },
+      responseType: 'blob' // en Android devuelve base64 en res.data
+    })
+    const ct = res.headers?.['Content-Type'] || res.headers?.['content-type'] || 'image/jpeg'
+    const b64 = typeof res.data === 'string' ? res.data : ''
+    if (!b64) return ''
+    const dataUrl = `data:${ct.split(';')[0]};base64,${b64}`
+    if (imgCache.size > 500) imgCache.clear()
+    imgCache.set(url, dataUrl)
+    return dataUrl
+  } catch {
+    return ''
+  }
+}
