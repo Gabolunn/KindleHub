@@ -387,12 +387,14 @@ export function registerIpc(getWindow) {
 // y el plugin PDF de Chromium; para HTML (manga) usa la sesión normal.
 function openReaderWindow(filePath, title, isPdf = false) {
   const win = new BrowserWindow({
-    width: 880,
+    width: isPdf ? 880 : 940,
     height: 1000,
-    backgroundColor: '#1b1712',
+    backgroundColor: '#14110c',
     title: title || 'Vista previa',
     autoHideMenuBar: true,
-    webPreferences: isPdf ? { plugins: true, partition: 'persist:kreader' } : {}
+    // Sesión propia sin la CSP estricta: el visor PDF de Chromium (plugins)
+    // y el lector de manga (script inline) necesitan salirse de la CSP global.
+    webPreferences: { plugins: isPdf, partition: 'persist:kreader' }
   })
   win.loadURL(pathToFileURL(filePath).href)
 }
