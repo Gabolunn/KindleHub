@@ -2,20 +2,29 @@ import React, { useState } from 'react'
 import { useApp } from './store.jsx'
 import Toaster from './components/Toaster.jsx'
 import DownloadsTray from './components/DownloadsTray.jsx'
+import Inicio from './pages/Inicio.jsx'
 import Manga from './pages/Manga.jsx'
 import Biblioteca from './pages/Biblioteca.jsx'
 import Configuracion from './pages/Configuracion.jsx'
 
 const I = { width: 17, height: 17, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const NAV = [
-  { key: 'manga', label: 'Manga', icon: (<svg {...I}><rect x="3.5" y="2.5" width="11" height="13" rx="1.5" /><line x1="6.5" y1="6" x2="11.5" y2="6" /><line x1="6.5" y1="9" x2="11.5" y2="9" /></svg>) },
-  { key: 'biblioteca', label: 'Biblioteca', icon: (<svg {...I}><path d="M9 2.5 16 6 9 9.5 2 6Z" /><path d="M2.5 10 9 13.2 15.5 10" /></svg>) },
-  { key: 'ajustes', label: 'Ajustes', icon: (<svg {...I}><line x1="3.5" y1="6" x2="14.5" y2="6" /><circle cx="7" cy="6" r="2.2" /><line x1="3.5" y1="12" x2="14.5" y2="12" /><circle cx="11" cy="12" r="2.2" /></svg>) }
+  { key: 'inicio', label: 'Inicio', icon: null },
+  { key: 'manga', label: 'Manga', icon: null },
+  { key: 'biblioteca', label: 'Biblioteca', icon: null },
+  { key: 'ajustes', label: 'Ajustes', icon: null }
 ]
 
 export default function App() {
-  const [page, setPage] = useState('manga')
+  const [page, setPage] = useState('inicio')
+  const [openReq, setOpenReq] = useState(null)
   const { tools, usbDrives, settings } = useApp()
+
+  // Abrir un manga (desde Inicio) en la página Manga, con reanudación opcional.
+  function openManga(manga, resume) {
+    setOpenReq({ manga, resume, t: Date.now() })
+    setPage('manga')
+  }
   const kindleConnected = usbDrives && usbDrives.length > 0
   // En la Galería de Manga la cola ya se ve en el panel lateral.
   const hideTray = page === 'manga' && (settings?.mangaLayout || 'explorar') === 'galeria'
@@ -70,7 +79,8 @@ export default function App() {
       </aside>
 
       <main className="content">
-        {page === 'manga' && <Manga />}
+        {page === 'inicio' && <Inicio onOpenManga={openManga} />}
+        {page === 'manga' && <Manga openRequest={openReq} />}
         {page === 'biblioteca' && <Biblioteca />}
         {page === 'ajustes' && <Configuracion />}
       </main>

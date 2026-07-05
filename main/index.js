@@ -3,12 +3,24 @@ import path from 'path'
 import fs from 'fs'
 import { initSettings, getSettings } from '../services/settings.js'
 import { initLibrary } from '../services/library.js'
+import { JsonStore } from '../services/store.js'
 import { registerIpc, handleWatchedFile } from './ipc.js'
 import { startWatcher, stopWatcher } from '../services/watcher.js'
 
 // En el bundle CJS de electron-vite, __dirname está disponible.
 let mainWindow = null
+let winStore = null
 const isDev = !!process.env.ELECTRON_RENDERER_URL
+
+function saveWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed() || !winStore) return
+  if (mainWindow.isMaximized()) {
+    winStore.set({ maximized: true })
+  } else {
+    const b = mainWindow.getBounds()
+    winStore.set({ maximized: false, x: b.x, y: b.y, width: b.width, height: b.height })
+  }
+}
 
 export function getMainWindow() {
   return mainWindow
@@ -16,9 +28,15 @@ export function getMainWindow() {
 
 function createWindow() {
   const iconPath = path.join(__dirname, '../../build/icon.ico')
+  winStore = new JsonStore(path.join(app.getPath('userData'), 'window-state.json'), {
+    width: 1180, height: 780, x: undefined, y: undefined, maximized: false
+  })
+  const st = winStore.all()
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 780,
+    width: st.width || 1180,
+    height: st.height || 780,
+    x: st.x,
+    y: st.y,
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#191510',
@@ -33,6 +51,8 @@ function createWindow() {
       nodeIntegration: false
     }
   })
+  if (st.maximized) mainWindow.maximize()
+  mainWindow.on('close', saveWindowState)
 
   // Abrir enlaces externos en el navegador del sistema.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

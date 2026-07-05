@@ -6,6 +6,8 @@ import { cbzToReaderHtml } from '../services/builtin.js'
 import { getSettings, getSettingsInternal, setSettings } from '../services/settings.js'
 import * as library from '../services/library.js'
 import { getConnector, listConnectors } from '../services/connectors/index.js'
+import { popularManga } from '../services/mangadex.js'
+import * as tracking from '../services/tracking.js'
 import { searchGutenberg } from '../services/gutenberg.js'
 import { searchOpenLibrary, resolveOpenLibraryDownload } from '../services/openlibrary.js'
 import { searchStandardEbooks } from '../services/standardebooks.js'
@@ -159,6 +161,49 @@ export function registerIpc(getWindow) {
     const entry = pageCache.get(chapterId)
     if (!entry) throw new Error('El capítulo aún no está abierto.')
     return fetchImageDataUrl(entry.urls[index], entry.referer)
+  })
+  ipcMain.handle('manga:popular', () => popularManga(24).catch(() => []))
+
+  // ---------- Seguimiento (seguidas / progreso / leídos) ----------
+  ipcMain.handle('track:follows', () => tracking.listFollows())
+  ipcMain.handle('track:isFollowed', (_e, title) => tracking.isFollowed(title))
+  ipcMain.handle('track:follow', (_e, manga, lastSeenMax) => tracking.follow(manga, lastSeenMax))
+  ipcMain.handle('track:unfollow', (_e, title) => tracking.unfollow(title))
+  ipcMain.handle('track:progress', () => tracking.listProgress())
+  ipcMain.handle('track:saveProgress', (_e, p) => tracking.saveProgress(p))
+  ipcMain.handle('track:removeProgress', (_e, title) => tracking.removeProgress(title))
+  ipcMain.handle('track:markRead', (_e, title, chapterNum) => tracking.markRead(title, chapterNum))
+  ipcMain.handle('track:readSet', (_e, title) => tracking.readSet(title))
+
+  // Revisa las series seguidas y cuenta capítulos nuevos (número > marca de agua).
+  ipcMain.handle('track:checkNew', async () => {
+    const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const follows = tracking.listFollows()
+    let totalNew = 0
+    for (const f of follows) {
+      try {
+        let chs = []
+        try { chs = await getConnector(f.source).chapters(f.mangaId, { languages: ['es-la', 'es', 'en'] }) } catch { chs = [] }
+        if (!chs.length) {
+          // fuente caída o id viejo: rebusca por título en todas las fuentes
+          for (const c of listConnectors()) {
+            try {
+              const res = await c.search(f.title)
+              const m = res.find((r) => norm(r.title) === norm(f.title))
+              if (!m) continue
+              const c2 = await c.chapters(m.id, { languages: ['es-la', 'es', 'en'] })
+              if (c2.length) { chs = c2; tracking.updateFollow(f.key, { mangaId: m.id, source: c.id }); break }
+            } catch { /* siguiente */ }
+          }
+        }
+        const maxNum = chs.reduce((mx, c) => Math.max(mx, parseFloat(c.chapter) || 0), 0)
+        const newCount = chs.filter((c) => (parseFloat(c.chapter) || 0) > (f.lastSeenMax || 0)).length
+        tracking.updateFollow(f.key, { newCount, latestMax: maxNum })
+        totalNew += newCount
+      } catch { /* siguiente serie */ }
+    }
+    tracking.setLastCheck(Date.now())
+    return { follows: tracking.listFollows(), totalNew }
   })
 
   ipcMain.handle('manga:download', async (event, payload) => {

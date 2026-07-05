@@ -80,6 +80,34 @@ export async function searchManga(query) {
   })
 }
 
+/** Mangas populares (más seguidos) con capítulos disponibles en español. */
+export async function popularManga(limit = 24) {
+  const { data } = await http.get('/manga', {
+    params: {
+      limit,
+      'includes[]': 'cover_art',
+      'order[followedCount]': 'desc',
+      hasAvailableChapters: 'true',
+      'availableTranslatedLanguage[]': ['es-la', 'es'],
+      'contentRating[]': ['safe', 'suggestive']
+    }
+  })
+  return (data.data || []).map((m) => {
+    const cover = (m.relationships || []).find((r) => r.type === 'cover_art')
+    const fileName = cover?.attributes?.fileName
+    return {
+      id: m.id,
+      title: pickTitle(m.attributes),
+      description: m.attributes?.description?.es || m.attributes?.description?.en || '',
+      status: m.attributes?.status || '',
+      year: m.attributes?.year || null,
+      tags: (m.attributes?.tags || []).map((t) => t.attributes?.name?.es || t.attributes?.name?.en).filter(Boolean).slice(0, 3),
+      coverUrl: fileName ? `${COVERS}/${m.id}/${fileName}.256.jpg` : '',
+      source: 'mangadex'
+    }
+  })
+}
+
 /**
  * Lista capítulos de un manga. Por defecto prioriza español LATAM.
  * Devuelve UN capítulo por número, eligiendo el mejor idioma disponible

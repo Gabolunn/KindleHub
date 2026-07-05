@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useApp } from '../store.jsx'
 import Reader from '../components/Reader.jsx'
+import Cover from '../components/Cover.jsx'
 
 const LANGS = ['es-la', 'es', 'en']
 
-export default function Manga() {
+export default function Manga({ openRequest }) {
   const { toast, settings, saveSettings, jobs, usbDrives } = useApp()
   const layout = settings?.mangaLayout || 'explorar'
+  const lastReq = useRef(null)
 
   const [sources, setSources] = useState([]) // sólo para el fallback interno de capítulos
   const [query, setQuery] = useState('')
@@ -25,11 +27,22 @@ export default function Manga() {
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
   const [readerAt, setReaderAt] = useState(null) // índice del capítulo en lectura, o null
+  const [readerStartPage, setReaderStartPage] = useState(0)
+  const [followed, setFollowed] = useState(false)
+  const [readSet, setReadSet] = useState({})
   const cancelRef = useRef(false)
 
   useEffect(() => {
     window.api.manga.sources().then(setSources)
   }, [])
+
+  // Petición de abrir un manga desde Inicio (con reanudación opcional).
+  useEffect(() => {
+    if (openRequest && openRequest !== lastReq.current) {
+      lastReq.current = openRequest
+      openManga(openRequest.manga, openRequest.resume)
+    }
+  }) // eslint-disable-line react-hooks/exhaustive-deps
 
   function setLayout(l) {
     saveSettings({ mangaLayout: l })
@@ -52,11 +65,13 @@ export default function Manga() {
 
   const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
-  async function openManga(m) {
+  async function openManga(m, resume = null) {
     setSelected(m)
     setChapters([])
     setSel(new Set())
     setLoadingCh(true)
+    window.api.track.isFollowed(m.title).then(setFollowed)
+    window.api.track.readSet(m.title).then(setReadSet)
     try {
       let ch = []
       try {
@@ -90,6 +105,10 @@ export default function Manga() {
 
       setChapters(ch)
       if (ch.length === 0) toast('No se encontraron capítulos en ninguna fuente.', 'info')
+      else if (resume) {
+        const idx = ch.findIndex((c) => String(c.chapter) === String(resume.chapterNum))
+        if (idx >= 0) openReaderAt(idx, resume.page || 0)
+      }
     } catch (err) {
       toast('Error cargando capítulos: ' + err.message, 'error')
     } finally {
@@ -196,6 +215,33 @@ export default function Manga() {
     runBulk(range, { send: false })
   }
 
+  async function toggleFollow() {
+    if (!selected) return
+    try {
+      if (followed) {
+        await window.api.track.unfollow(selected.title)
+        setFollowed(false)
+        toast(`Dejaste de seguir "${selected.title}".`, 'info')
+      } else {
+        const maxNum = chapters.reduce((mx, c) => Math.max(mx, parseFloat(c.chapter) || 0), 0)
+        await window.api.track.follow({ title: selected.title, id: selected.id, source: selected.source, coverUrl: selected.coverUrl }, maxNum)
+        setFollowed(true)
+        toast(`Sigues "${selected.title}". Te avisaré de capítulos nuevos.`, 'success')
+      }
+    } catch (err) {
+      toast('Error: ' + err.message, 'error')
+    }
+  }
+
+  function openReaderAt(i, page = 0) {
+    setReaderStartPage(page)
+    setReaderAt(i)
+  }
+  function closeReader() {
+    setReaderAt(null)
+    if (selected) window.api.track.readSet(selected.title).then(setReadSet) // refresca ✓
+  }
+
   const targets = sel.size ? chapters.filter((c) => sel.has(c.id)) : chapters
   const filteredResults = results.filter((m) => {
     if (filter === 'curso') return /ongoing|en curso/i.test(m.status || '')
@@ -209,7 +255,8 @@ export default function Manga() {
     mangaFormat: settings?.mangaFormat || 'mobi', setFormat: (f) => saveSettings({ mangaFormat: f }),
     targets, kindleConnected: usbDrives.length > 0,
     rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange: downloadRange,
-    onRead: (ch) => { const i = chapters.indexOf(ch); if (i >= 0) setReaderAt(i) },
+    followed, onToggleFollow: toggleFollow, readSet,
+    onRead: (ch) => { const i = chapters.indexOf(ch); if (i >= 0) openReaderAt(i) },
     onDownloadOne: downloadOne,
     onDownloadAll: () => runBulk(chapters, { send: false }),
     onDownloadSel: () => runBulk(targets, { send: false }),
@@ -291,7 +338,8 @@ export default function Manga() {
           manga={selected}
           chapters={chapters}
           startIndex={readerAt}
-          onClose={() => setReaderAt(null)}
+          startPage={readerStartPage}
+          onClose={closeReader}
         />
       )}
     </div>
@@ -315,7 +363,8 @@ function FichaModal(props) {
   )
 }
 
-function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, kindleConnected, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, onRead, onDownloadOne, onDownloadAll, onDownloadSel, onSendSel }) {
+function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, kindleConnected, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, followed, onToggleFollow, readSet = {}, onRead, onDownloadOne, onDownloadAll, onDownloadSel, onSendSel }) {
+  const firstUnread = chapters.find((c) => !readSet[String(c.chapter)])
   return (
     <>
       <div className="ficha-head">
@@ -332,6 +381,14 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
             <div className="ficha-stat"><div className="v">{chapters.length}</div><div className="l">Capítulos</div></div>
             <div className="ficha-stat"><div className="v accent">{(chapters[0]?.language || 'es').toUpperCase().slice(0, 2)}</div><div className="l">Idioma</div></div>
             {manga.year && <div className="ficha-stat"><div className="v">{manga.year}</div><div className="l">Año</div></div>}
+          </div>
+          <div className="ficha-cta">
+            <button className="btn primary" disabled={!chapters.length} onClick={() => onRead(firstUnread || chapters[0])}>
+              {firstUnread && firstUnread !== chapters[0] ? `▶ Seguir leyendo · Cap. ${firstUnread.chapter}` : '▶ Leer'}
+            </button>
+            <button className={`btn ${followed ? 'following' : ''}`} onClick={onToggleFollow}>
+              {followed ? '★ Siguiendo' : '☆ Seguir'}
+            </button>
           </div>
           <p className="ficha-syn">{manga.description || 'Sin descripción.'}</p>
         </div>
@@ -366,17 +423,20 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
           </div>
         </div>
         {loadingCh && <div className="loading">Cargando capítulos…</div>}
-        {chapters.map((ch) => (
-          <div key={ch.id} className="ch-row">
+        {chapters.map((ch) => {
+          const isRead = !!readSet[String(ch.chapter)]
+          return (
+          <div key={ch.id} className={`ch-row ${isRead ? 'read' : ''}`}>
             <input className="ch-check" type="checkbox" checked={sel.has(ch.id)} onChange={() => toggleCh(ch.id)} />
             <span className="ch-num">Cap. {ch.chapter}</span>
-            <span className="ch-name">{ch.title || ''}</span>
+            <span className="ch-name">{isRead && <span className="ch-read-mark" title="Leído">✓</span>}{ch.title || ''}</span>
             <span className="ch-lang">{ch.language}</span>
             <span className="ch-size">{ch.pages ? ch.pages + ' pág.' : ''}</span>
             <button className="btn small primary ch-read" onClick={() => onRead(ch)} disabled={bulk.active} title="Leer ahora sin descargar">Leer</button>
             <button className="btn small ch-dl" onClick={() => onDownloadOne(ch)} disabled={bulk.active} title="Descargar este capítulo">↓</button>
           </div>
-        ))}
+          )
+        })}
       </div>
 
       <div className="action-bar">
@@ -470,26 +530,3 @@ function ProcessQueue({ jobs }) {
   )
 }
 
-// Trae la portada por el proceso principal (DoH) para esquivar el bloqueo DNS.
-function Cover({ url, alt, className = 'cover', big }) {
-  const [src, setSrc] = useState('')
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    setSrc('')
-    setFailed(false)
-    if (!url || !window.api?.system?.image) { setFailed(true); return }
-    try {
-      window.api.system
-        .image(url)
-        .then((d) => { if (alive) d ? setSrc(d) : setFailed(true) })
-        .catch(() => { if (alive) setFailed(true) })
-    } catch {
-      setFailed(true)
-    }
-    return () => { alive = false }
-  }, [url])
-  const cls = `${className}${big ? ' big' : ''}`
-  if (failed || !src) return <div className={`${cls} placeholder`} />
-  return <img className={cls} src={src} alt={alt} />
-}

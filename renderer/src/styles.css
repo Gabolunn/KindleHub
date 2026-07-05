@@ -320,6 +320,35 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
 .card-meta { font-family: var(--mono); font-size: 10px; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .03em; }
 .card.book .card-actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
 
+/* ---------- Inicio ---------- */
+.home-sec { margin-bottom: 34px; }
+.home-sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; padding-bottom: 9px; border-bottom: 1px solid var(--rule); position: relative; }
+.home-sec-head::after { content: ''; position: absolute; bottom: -1px; left: 0; width: 44px; height: 1px; background: var(--primary); }
+.home-sec-head h2 { font-size: 21px; font-weight: 600; color: var(--text); }
+.home-hero { display: flex; align-items: center; gap: 22px; padding: 26px 28px; margin-bottom: 30px; border: 1px solid var(--rule); border-left: 3px solid var(--primary); border-radius: var(--radius); background: linear-gradient(100deg, rgba(217,73,43,.06), transparent 70%); }
+.home-hero-mark { font-family: var(--serif); font-size: 52px; color: var(--primary); opacity: .5; flex-shrink: 0; }
+.home-hero p { margin: 0; font-family: var(--ui); font-size: 14px; color: var(--dim); line-height: 1.7; }
+
+/* Seguir leyendo — fila horizontal */
+.cont-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; }
+.cont-card { flex: 0 0 300px; display: flex; gap: 13px; padding: 12px; background: var(--paper); border: 1px solid var(--bd2); border-radius: var(--radius); text-align: left; color: var(--text); transition: transform .16s, border-color .16s, box-shadow .16s; }
+.cont-card:hover { transform: translateY(-2px); border-color: var(--bd3); box-shadow: var(--press); }
+.cont-cover { position: relative; width: 58px; height: 84px; flex-shrink: 0; border-radius: 2px; overflow: hidden; border: 1px solid var(--bd2); }
+.cont-cover .cover { width: 100%; height: 100%; }
+.cont-play { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10,7,4,.45); color: #fff; font-size: 18px; opacity: 0; transition: opacity .16s; }
+.cont-card:hover .cont-play { opacity: 1; }
+.cont-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cont-title { font-family: var(--serif); font-weight: 600; font-size: 14px; line-height: 1.25; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cont-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 5px; letter-spacing: .03em; }
+.cont-bar { height: 3px; background: var(--track); margin-top: auto; overflow: hidden; }
+.cont-bar > div { height: 100%; background: var(--primary); }
+
+/* Tarjeta de portada (series/populares) */
+.card.cover-card { cursor: pointer; }
+.cover-wrap { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-bottom: 1px solid var(--bd); }
+.cover-wrap .cover { width: 100%; height: 100%; border-radius: 0; }
+.new-badge { position: absolute; top: 8px; right: 8px; background: var(--primary); color: var(--on-primary); font-family: var(--mono); font-size: 9px; padding: 3px 7px; border-radius: 2px; font-weight: 700; letter-spacing: .04em; box-shadow: 1px 1px 0 var(--ink); }
+
 /* ---------- Manga: cabecera + conmutador ---------- */
 .manga-top {
   display: flex; align-items: flex-end; justify-content: space-between;
@@ -391,6 +420,8 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
 .ficha-stat .v { font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--text); }
 .ficha-stat .v.accent { color: var(--primary); }
 .ficha-stat .l { font-family: var(--mono); font-size: 8.5px; color: var(--muted2); margin-top: 3px; text-transform: uppercase; letter-spacing: .14em; }
+.ficha-cta { display: flex; gap: 10px; margin-top: 18px; }
+.btn.following { color: var(--amber); border-color: rgba(201,168,106,.5); background: rgba(201,168,106,.06); }
 .ficha-syn { font-family: var(--ui); color: var(--dim); font-size: 13px; line-height: 1.7; margin-top: 16px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 
 .ficha-chapters { padding: 0 34px; flex: 1; overflow-y: auto; }
@@ -409,6 +440,8 @@ button.card:hover, .card:hover { transform: translateY(-3px); border-color: var(
 .ch-range input:focus { outline: none; border-color: var(--primary); }
 .ch-row { display: flex; align-items: center; gap: 14px; padding: 10px 2px; border-bottom: 1px solid var(--bd); }
 .ch-row:hover { background: rgba(255, 255, 255, .015); }
+.ch-row.read .ch-num, .ch-row.read .ch-name { color: var(--muted3); }
+.ch-read-mark { color: var(--green); margin-right: 7px; font-size: 11px; }
 .ch-check { width: 15px; height: 15px; border-radius: 2px; accent-color: var(--primary); flex-shrink: 0; }
 .ch-num { font-family: var(--mono); font-size: 11px; color: var(--muted3); width: 64px; flex-shrink: 0; }
 .ch-name { flex: 1; font-size: 13.5px; color: var(--text2); font-family: var(--ui); }
@@ -664,6 +697,7 @@ code { background: var(--paper-2); padding: 1px 6px; border-radius: 2px; font-si
 
 /* ---------- Lector en streaming ---------- */
 .rd-root { position: fixed; inset: 0; z-index: 200; background: var(--ink); display: flex; flex-direction: column; animation: pageIn .2s ease both; }
+.rd-root:focus { outline: none; }
 .rd-top, .rd-bottom { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--panel, #1b160f); border-color: var(--rule); z-index: 10; }
 .rd-top { height: 46px; border-bottom: 1px solid var(--rule); background: var(--sidebar); }
 .rd-bottom { height: 52px; border-top: 1px solid var(--rule); background: var(--sidebar); }
@@ -676,10 +710,14 @@ code { background: var(--paper-2); padding: 1px 6px; border-radius: 2px; font-si
 .rd-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 2px; overflow: auto; }
 .rd-root.fit-width .rd-stage, .rd-root.fit-original .rd-stage { align-items: flex-start; }
 .rd-stage img { display: block; box-shadow: 0 8px 30px rgba(0,0,0,.6); background: #0d0a06; }
-.fit-height .rd-stage img { height: calc(100vh - 98px); width: auto; max-width: none; }
-.fit-width .rd-stage img { width: 100%; height: auto; }
-.fit-original .rd-stage img { max-width: none; height: auto; }
-.rd-root.two.fit-width .rd-stage img { width: 50%; }
+.fit-height .rd-stage img { height: calc((100vh - 98px) * var(--rd-zoom, 1)); width: auto; max-width: none; }
+.fit-width .rd-stage img { width: calc(100% * var(--rd-zoom, 1)); height: auto; }
+.fit-original .rd-stage img { max-width: none; height: auto; transform: scale(var(--rd-zoom, 1)); transform-origin: top center; }
+.rd-root.two.fit-width .rd-stage img { width: calc(50% * var(--rd-zoom, 1)); }
+/* Webtoon: tira vertical continua (manhwa) */
+.rd-stage.webtoon { align-items: flex-start; justify-content: flex-start; }
+.rd-strip { margin: 0 auto; width: 100%; max-width: calc(760px * var(--rd-zoom, 1)); display: flex; flex-direction: column; }
+.rd-strip img { width: 100%; height: auto; box-shadow: none; }
 .rd-zone { position: absolute; top: 46px; bottom: 52px; width: 30%; z-index: 6; cursor: pointer; }
 .rd-zl { left: 0; } .rd-zr { right: 0; }
 .rd-zl:hover { background: linear-gradient(90deg, rgba(217,73,43,.07), transparent); }
