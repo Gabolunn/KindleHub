@@ -3,14 +3,12 @@ import { useApp } from './store.jsx'
 import Toaster from './components/Toaster.jsx'
 import DownloadsTray from './components/DownloadsTray.jsx'
 import Manga from './pages/Manga.jsx'
-import Libros from './pages/Libros.jsx'
 import Biblioteca from './pages/Biblioteca.jsx'
 import Configuracion from './pages/Configuracion.jsx'
 
 const I = { width: 17, height: 17, viewBox: '0 0 18 18', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const NAV = [
   { key: 'manga', label: 'Manga', icon: (<svg {...I}><rect x="3.5" y="2.5" width="11" height="13" rx="1.5" /><line x1="6.5" y1="6" x2="11.5" y2="6" /><line x1="6.5" y1="9" x2="11.5" y2="9" /></svg>) },
-  { key: 'libros', label: 'Libros', icon: (<svg {...I}><path d="M9 4.2C7.5 3.2 4.5 3.2 3 4.2V14c1.5-1 4.5-1 6 0 1.5-1 4.5-1 6 0V4.2C13.5 3.2 10.5 3.2 9 4.2Z" /><line x1="9" y1="4.2" x2="9" y2="14" /></svg>) },
   { key: 'biblioteca', label: 'Biblioteca', icon: (<svg {...I}><path d="M9 2.5 16 6 9 9.5 2 6Z" /><path d="M2.5 10 9 13.2 15.5 10" /></svg>) },
   { key: 'ajustes', label: 'Ajustes', icon: (<svg {...I}><line x1="3.5" y1="6" x2="14.5" y2="6" /><circle cx="7" cy="6" r="2.2" /><line x1="3.5" y1="12" x2="14.5" y2="12" /><circle cx="11" cy="12" r="2.2" /></svg>) }
 ]
@@ -73,7 +71,6 @@ export default function App() {
 
       <main className="content">
         {page === 'manga' && <Manga />}
-        {page === 'libros' && <Libros />}
         {page === 'biblioteca' && <Biblioteca />}
         {page === 'ajustes' && <Configuracion />}
       </main>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useApp } from '../store.jsx'
+import Reader from '../components/Reader.jsx'
 
 const LANGS = ['es-la', 'es', 'en']
 
@@ -7,8 +8,7 @@ export default function Manga() {
   const { toast, settings, saveSettings, jobs, usbDrives } = useApp()
   const layout = settings?.mangaLayout || 'explorar'
 
-  const [sources, setSources] = useState([])
-  const [source, setSource] = useState('auto')
+  const [sources, setSources] = useState([]) // sólo para el fallback interno de capítulos
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
@@ -24,15 +24,12 @@ export default function Manga() {
   const [bulk, setBulk] = useState({ active: false, done: 0, total: 0, current: '', skipped: 0, failed: 0 })
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
+  const [readerAt, setReaderAt] = useState(null) // índice del capítulo en lectura, o null
   const cancelRef = useRef(false)
 
   useEffect(() => {
     window.api.manga.sources().then(setSources)
   }, [])
-
-  const primaryId = sources.find((s) => s.primary)?.id || 'mangadex'
-  const sourceOptions = [{ id: 'auto', name: 'Auto · mejor' }, ...sources]
-  const effectiveSource = source === 'auto' ? primaryId : source
 
   function setLayout(l) {
     saveSettings({ mangaLayout: l })
@@ -45,7 +42,7 @@ export default function Manga() {
     setSearched(true)
     setSelected(null)
     try {
-      setResults(await window.api.manga.search(query, effectiveSource))
+      setResults(await window.api.manga.searchAll(query))
     } catch (err) {
       toast('Error buscando manga: ' + err.message, 'error')
     } finally {
@@ -83,7 +80,6 @@ export default function Manga() {
             if (ch2.length) {
               ch = ch2
               setSelected({ ...m, id: match.id, source: src, coverUrl: m.coverUrl || match.coverUrl })
-              toast(`Sin capítulos en ${sourceName(sources, m.source)} · mostrando ${sourceName(sources, src)}.`, 'info', 6000)
               break
             }
           } catch {
@@ -213,6 +209,7 @@ export default function Manga() {
     mangaFormat: settings?.mangaFormat || 'mobi', setFormat: (f) => saveSettings({ mangaFormat: f }),
     targets, kindleConnected: usbDrives.length > 0,
     rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange: downloadRange,
+    onRead: (ch) => { const i = chapters.indexOf(ch); if (i >= 0) setReaderAt(i) },
     onDownloadOne: downloadOne,
     onDownloadAll: () => runBulk(chapters, { send: false }),
     onDownloadSel: () => runBulk(targets, { send: false }),
@@ -233,13 +230,12 @@ export default function Manga() {
         <div className="explorar">
           <div className="results-col">
             <div className="col-search">
-              <SourceSelect value={source} onChange={setSource} options={sourceOptions} />
               <form className="col-search-row" onSubmit={search}>
                 <input placeholder="Buscar manga…" value={query} onChange={(e) => setQuery(e.target.value)} />
                 <button className="btn small primary" type="submit" disabled={loading}>{loading ? '…' : 'Ir'}</button>
               </form>
             </div>
-            {searched && <div className="results-count">{filteredResults.length} resultados · {sourceName(sources, source)}</div>}
+            {searched && <div className="results-count">{filteredResults.length} resultados</div>}
             <div className="result-list">
               {filteredResults.map((m) => (
                 <button key={m.id} className={`result-item ${selected?.id === m.id ? 'active' : ''}`} onClick={() => openManga(m)}>
@@ -259,7 +255,6 @@ export default function Manga() {
         <div className="galeria">
           <div className="gallery-main">
             <form className="searchbar" onSubmit={search}>
-              <SourceSelect value={source} onChange={setSource} options={sourceOptions} />
               <input placeholder="Buscar manga por nombre…" value={query} onChange={(e) => setQuery(e.target.value)} />
               <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Buscando…' : 'Buscar'}</button>
             </form>
@@ -290,23 +285,16 @@ export default function Manga() {
           {selected && <FichaModal {...fichaProps} onClose={() => setSelected(null)} />}
         </div>
       )}
+
+      {readerAt != null && selected && chapters[readerAt] && (
+        <Reader
+          manga={selected}
+          chapters={chapters}
+          startIndex={readerAt}
+          onClose={() => setReaderAt(null)}
+        />
+      )}
     </div>
-  )
-}
-
-function sourceName(sources, id) {
-  return (sources.find((s) => s.id === id)?.name || 'MangaDex').replace(/\s*\(.*\)\s*/, '')
-}
-
-function SourceSelect({ value, onChange, options }) {
-  return (
-    <select className="source-select" value={value} onChange={(e) => onChange(e.target.value)} title="Fuente de manga">
-      {options.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name.replace(/\s*\(.*\)\s*/, '')}{s.primary ? ' ★' : ''}
-        </option>
-      ))}
-    </select>
   )
 }
 
@@ -327,7 +315,7 @@ function FichaModal(props) {
   )
 }
 
-function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, kindleConnected, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, onDownloadOne, onDownloadAll, onDownloadSel, onSendSel }) {
+function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, kindleConnected, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, onRead, onDownloadOne, onDownloadAll, onDownloadSel, onSendSel }) {
   return (
     <>
       <div className="ficha-head">
@@ -384,8 +372,9 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
             <span className="ch-num">Cap. {ch.chapter}</span>
             <span className="ch-name">{ch.title || ''}</span>
             <span className="ch-lang">{ch.language}</span>
-            <span className="ch-size">{ch.pages} pág.</span>
-            <button className="btn small primary ch-dl" onClick={() => onDownloadOne(ch)} disabled={bulk.active} title="Descargar este capítulo">↓</button>
+            <span className="ch-size">{ch.pages ? ch.pages + ' pág.' : ''}</span>
+            <button className="btn small primary ch-read" onClick={() => onRead(ch)} disabled={bulk.active} title="Leer ahora sin descargar">Leer</button>
+            <button className="btn small ch-dl" onClick={() => onDownloadOne(ch)} disabled={bulk.active} title="Descargar este capítulo">↓</button>
           </div>
         ))}
       </div>

@@ -90,11 +90,9 @@ export default {
       .sort((a, b) => parseFloat(a.chapter || 0) - parseFloat(b.chapter || 0))
   },
 
-  async download(payload, { outDir, onProgress } = {}) {
-    const { chapterId, fileBaseName } = payload
-
-    // 1) chapterIndexControls trae los <img class="ImageContainer" id="{pageId}">
-    //    y los inputs con los identificadores de manga/capítulo.
+  // Resuelve las URLs de las páginas sin descargarlas (para el lector en streaming).
+  async pages(payload) {
+    const { chapterId } = payload
     const { data } = await http.get(`/chapter/chapterIndexControls?identification=${chapterId}`, {
       headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
@@ -112,9 +110,17 @@ export default {
     if (!mangaId || pageIds.length === 0) {
       throw new Error('No se pudieron obtener las páginas del capítulo en InManga.')
     }
+    return {
+      urls: pageIds.map((pid) => `${CDN}/i/m/${mangaId}/c/${cid}/o/${pid.toLowerCase()}.jpg`),
+      referer: BASE + '/'
+    }
+  },
 
-    // 2) Descarga de imágenes en paralelo desde el CDN (todo en minúsculas).
-    const total = pageIds.length
+  async download(payload, { outDir, onProgress } = {}) {
+    const { chapterId, fileBaseName } = payload
+
+    const { urls } = await this.pages(payload)
+    const total = urls.length
     const tmpDir = path.join(outDir, `.tmp_${chapterId}`)
     fs.mkdirSync(tmpDir, { recursive: true })
     const localFiles = new Array(total)
@@ -123,7 +129,7 @@ export default {
     const CONCURRENCY = Math.min(6, total)
 
     async function fetchOne(i) {
-      const url = `${CDN}/i/m/${mangaId}/c/${cid}/o/${pageIds[i].toLowerCase()}.jpg`
+      const url = urls[i]
       let lastErr
       for (let a = 0; a < 3; a++) {
         try {

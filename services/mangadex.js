@@ -140,34 +140,46 @@ export async function getChapters(mangaId, { languages = ['es-la', 'es', 'en'] }
 }
 
 /**
- * Descarga un capítulo como CBZ.
- * Devuelve la ruta del .cbz generado.
- * onProgress({ received, total, percent, phase })
+ * Devuelve las URLs de las páginas de un capítulo, sin descargarlas.
+ * Sirve para el lector en streaming (leer sin bajar el CBZ).
+ * @returns {Promise<{urls: string[], referer: string}>}
  */
-export async function downloadChapter(chapterId, { outDir, fileBaseName, dataSaver = false, onProgress } = {}) {
-  // 1. Pedimos el servidor de imágenes (MangaDex@Home).
+export async function getPages(chapterId, { dataSaver = false } = {}) {
   const { data: server } = await http.get(`/at-home/server/${chapterId}`)
   const baseUrl = server.baseUrl
   const hash = server.chapter.hash
   const files = dataSaver ? server.chapter.dataSaver : server.chapter.data
   const mode = dataSaver ? 'data-saver' : 'data'
-  const total = files.length
+  return {
+    urls: files.map((f) => `${baseUrl}/${mode}/${hash}/${f}`),
+    referer: 'https://mangadex.org/'
+  }
+}
+
+/**
+ * Descarga un capítulo como CBZ.
+ * Devuelve la ruta del .cbz generado.
+ * onProgress({ received, total, percent, phase })
+ */
+export async function downloadChapter(chapterId, { outDir, fileBaseName, dataSaver = false, onProgress } = {}) {
+  // 1. Reutilizamos la resolución de páginas del lector en streaming.
+  const { urls } = await getPages(chapterId, { dataSaver })
+  const total = urls.length
 
   const tmpDir = path.join(outDir, `.tmp_${chapterId}`)
   fs.mkdirSync(tmpDir, { recursive: true })
 
   // 2. Descargamos las páginas EN PARALELO (mucho más rápido), con reintentos.
-  const localFiles = new Array(files.length)
+  const localFiles = new Array(urls.length)
   const startTime = Date.now()
   let bytes = 0
   let done = 0
   let next = 0
-  const CONCURRENCY = Math.min(6, files.length)
+  const CONCURRENCY = Math.min(6, urls.length)
 
   async function fetchOne(i) {
-    const fileName = files[i]
-    const url = `${baseUrl}/${mode}/${hash}/${fileName}`
-    const ext = path.extname(fileName) || '.jpg'
+    const url = urls[i]
+    const ext = path.extname(new URL(url).pathname) || '.jpg'
     const localPath = path.join(tmpDir, String(i + 1).padStart(4, '0') + ext)
     let lastErr
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -192,7 +204,7 @@ export async function downloadChapter(chapterId, { outDir, fileBaseName, dataSav
   async function worker() {
     while (true) {
       const i = next++
-      if (i >= files.length) break
+      if (i >= urls.length) break
       await fetchOne(i)
       done++
       if (onProgress) {

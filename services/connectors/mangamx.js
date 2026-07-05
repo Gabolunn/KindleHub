@@ -80,7 +80,8 @@ export default {
     return chapters.sort((a, b) => parseFloat(a.chapter || 0) - parseFloat(b.chapter || 0))
   },
 
-  async download(payload, { outDir, onProgress } = {}) {
+  // Resuelve las URLs de las páginas sin descargarlas (para el lector en streaming).
+  async pages(payload) {
     const chapterUrl = payload.chapterId
     const { data } = await http.get(chapterUrl)
     const html = String(data)
@@ -107,7 +108,12 @@ export default {
       .filter(Boolean)
     if (files.length === 0) throw new Error('El capítulo no tiene páginas (MangaMx).')
 
-    const total = files.length
+    return { urls: files.map((f) => imgPath + f), referer: BASE + '/' }
+  },
+
+  async download(payload, { outDir, onProgress } = {}) {
+    const { urls } = await this.pages(payload)
+    const total = urls.length
     const tmpDir = path.join(outDir, `.tmp_mx_${Date.now()}`)
     fs.mkdirSync(tmpDir, { recursive: true })
     const localFiles = new Array(total)
@@ -116,7 +122,7 @@ export default {
     const CONCURRENCY = Math.min(6, total)
 
     async function fetchOne(i) {
-      const url = imgPath + files[i]
+      const url = urls[i]
       let lastErr
       for (let a = 0; a < 3; a++) {
         try {

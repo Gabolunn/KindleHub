@@ -120,9 +120,46 @@ export function registerIpc(getWindow) {
     listConnectors().map((c) => ({ id: c.id, name: c.name, primary: !!c.primary, hasLanguages: !!c.hasLanguages }))
   )
   ipcMain.handle('manga:search', (_e, query, source) => getConnector(source).search(query))
+
+  // Búsqueda combinada en todas las fuentes (sin exponerlas). Deduplica por
+  // título; ante empate conserva la primera fuente registrada (mejor metadata).
+  ipcMain.handle('manga:searchAll', async (_e, query) => {
+    const conns = listConnectors()
+    const lists = await Promise.all(conns.map((c) => c.search(query).catch(() => [])))
+    const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const byTitle = new Map()
+    lists.forEach((list) => {
+      for (const r of list) {
+        const k = norm(r.title)
+        if (!k) continue
+        const ex = byTitle.get(k)
+        if (!ex) byTitle.set(k, r)
+        else if (!ex.coverUrl && r.coverUrl) byTitle.set(k, r) // prefiere el que tenga portada
+      }
+    })
+    return [...byTitle.values()]
+  })
   ipcMain.handle('manga:chapters', (_e, mangaId, opts = {}) =>
     getConnector(opts.source).chapters(mangaId, { languages: opts.languages })
   )
+
+  // ---------- Lector en streaming (leer sin descargar) ----------
+  // El main cachea las URLs de cada capítulo; el renderer sólo pide páginas por
+  // índice, así nunca maneja URLs ni sabe de qué sitio vienen.
+  const pageCache = new Map() // chapterId -> { urls, referer }
+  ipcMain.handle('manga:pages', async (_e, payload) => {
+    const conn = getConnector(payload.source)
+    if (!conn.pages) throw new Error('Esta fuente no permite lectura directa.')
+    const { urls, referer } = await conn.pages(payload)
+    pageCache.set(payload.chapterId, { urls, referer })
+    if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value)
+    return { count: urls.length }
+  })
+  ipcMain.handle('manga:page', async (_e, chapterId, index) => {
+    const entry = pageCache.get(chapterId)
+    if (!entry) throw new Error('El capítulo aún no está abierto.')
+    return fetchImageDataUrl(entry.urls[index], entry.referer)
+  })
 
   ipcMain.handle('manga:download', async (event, payload) => {
     const settings = getSettingsInternal()
@@ -150,7 +187,7 @@ export function registerIpc(getWindow) {
       type: 'manga',
       title,
       author: '',
-      source: 'MangaDex',
+      source: 'KindleHub',
       format: conv.format,
       filePath: cbz,
       kindlePath: conv.kindlePath,

@@ -1,4 +1,4 @@
-import { searchManga, getChapters, downloadChapter } from '../mangadex.js'
+import { searchManga, getChapters, downloadChapter, getPages } from '../mangadex.js'
 
 /**
  * Conector de MangaDex (fuente principal).
@@ -18,6 +18,10 @@ export default {
   async chapters(mangaId, { languages } = {}) {
     const res = await getChapters(mangaId, { languages })
     return res.map((c) => ({ ...c, source: 'mangadex' }))
+  },
+
+  async pages(payload) {
+    return getPages(payload.chapterId, { dataSaver: payload.dataSaver })
   },
 
   async download(payload, { outDir, onProgress } = {}) {

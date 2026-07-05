@@ -23,8 +23,11 @@ const api = {
   manga: {
     sources: () => ipcRenderer.invoke('manga:sources'),
     search: (query, source) => ipcRenderer.invoke('manga:search', query, source),
+    searchAll: (query) => ipcRenderer.invoke('manga:searchAll', query),
     chapters: (mangaId, opts) => ipcRenderer.invoke('manga:chapters', mangaId, opts),
-    download: (payload) => ipcRenderer.invoke('manga:download', payload)
+    download: (payload) => ipcRenderer.invoke('manga:download', payload),
+    pages: (payload) => ipcRenderer.invoke('manga:pages', payload),
+    page: (chapterId, index) => ipcRenderer.invoke('manga:page', chapterId, index)
   },
   books: {
     searchGutenberg: (query) => ipcRenderer.invoke('books:searchGutenberg', query),

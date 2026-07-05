@@ -8,14 +8,14 @@ import { USER_AGENT } from './download.js'
 
 const cache = new Map() // url -> dataURL
 
-export async function fetchImageDataUrl(url) {
+export async function fetchImageDataUrl(url, referer = 'https://mangadex.org/') {
   if (!url) return ''
   if (cache.has(url)) return cache.get(url)
   try {
     const r = await axios.get(url, {
       responseType: 'arraybuffer',
       timeout: 20000,
-      headers: { 'User-Agent': USER_AGENT, Referer: 'https://mangadex.org/' },
+      headers: { 'User-Agent': USER_AGENT, Referer: referer },
       httpsAgent: dohHttpsAgent
     })
     const ct = r.headers['content-type'] || 'image/jpeg'
