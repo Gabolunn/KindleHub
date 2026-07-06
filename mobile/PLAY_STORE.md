@@ -52,8 +52,9 @@ de respaldo permanente es el APK en GitHub Releases (página en `docs/`).
 (Kindle incluido); no usar palabras tipo "gratis sin licencia", "sin pagar",
 nombres de obras o editoriales.
 
-**URL de política de privacidad:** `https://TU_USUARIO.github.io/TU_REPO/privacy.html`
-(activa GitHub Pages: Settings → Pages → Deploy from branch → `master` /docs).
+**URL de política de privacidad:** `https://gabolunn.github.io/Tinta-Manga/privacy.html`
+(requiere repo público + activar GitHub Pages: Settings → Pages → Deploy from
+branch → `master` carpeta `/docs`; hazlo antes de rellenar la ficha en Play Console).
 
 ## 4. Formularios obligatorios
 

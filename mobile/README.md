@@ -92,9 +92,10 @@ El workflow **Release Android** compila y crea un GitHub Release con el APK
 firmado (descarga directa) y el AAB (para subir a Play Console). La versión sale
 del tag: `v1.2.3` → versionName `1.2.3`, versionCode `10203`.
 
-La página pública de descarga y la política de privacidad viven en `../docs/`
-(GitHub Pages: Settings → Pages → Deploy from a branch → `/docs`). Recuerda
-reemplazar los enlaces `TU_USUARIO/TU_REPO` en `docs/index.html` y PLAY_STORE.md.
+La página pública de descarga y la política de privacidad viven en `../docs/`.
+Cuando el repo pase a público, activa GitHub Pages (Settings → Pages → Deploy
+from a branch → `master`, carpeta `/docs`); quedará en
+`https://gabolunn.github.io/Tinta-Manga/`.
 
 ## Desarrollo de la UI (en el navegador)
 
