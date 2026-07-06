@@ -1,13 +1,11 @@
 {
-  "appId": "com.kindlehub.manga",
-  "appName": "KindleHub Manga",
+  "appId": "com.tintamanga.app",
+  "appName": "Tinta Manga",
   "webDir": "dist",
   "backgroundColor": "#14100b",
   "plugins": {
     "CapacitorHttp": { "enabled": true },
-    "StatusBar": { "overlaysWebView": false, "style": "DARK", "backgroundColor": "#14100b" }
-  },
-  "android": {
-    "allowMixedContent": true
+    "StatusBar": { "overlaysWebView": false, "style": "DARK", "backgroundColor": "#14100b" },
+    "SystemBars": { "style": "DARK", "insetsHandling": "css" }
   }
 }

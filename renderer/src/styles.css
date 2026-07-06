@@ -734,6 +734,9 @@ code { background: var(--paper-2); padding: 1px 6px; border-radius: 2px; font-si
 .rd-spin span { width: 30px; height: 30px; border: 2px solid var(--bd3); border-top-color: var(--primary); border-radius: 50%; animation: rdspin .8s linear infinite; }
 @keyframes rdspin { to { transform: rotate(360deg); } }
 .rd-broken { color: var(--muted3); font-family: var(--mono); font-size: 11px; padding: 40px; }
+.rd-retry { cursor: pointer; text-align: center; line-height: 2; }
+.rd-retry small { color: var(--primary); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+.rd-retry:hover, .rd-retry:active { color: var(--text2); }
 .rd-end { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--muted); font-family: var(--serif); font-size: 15px; }
 .rd-end-mark { font-size: 48px; color: var(--primary); opacity: .7; }
 .rd-cta { margin-top: 6px; height: 40px; padding: 0 24px; background: var(--primary); border: 1px solid var(--primary-deep); color: var(--on-primary); border-radius: 2px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; box-shadow: var(--press); }

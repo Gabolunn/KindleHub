@@ -6,7 +6,12 @@ _design_import/
 .DS_Store
 .vite/
 
-# Móvil (Capacitor): la plataforma Android se regenera; no se versiona
-mobile/android/
+# Móvil (Capacitor): el proyecto android/ SÍ se versiona (firma de release y
+# config nativa); solo se ignoran artefactos. CI usa `cap sync`, no `cap add`.
 mobile/dist/
 mobile/node_modules/
+
+# Claves de firma Android: NUNCA commitear
+keystore.properties
+*.keystore
+*.jks

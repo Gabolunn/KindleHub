@@ -1,12 +1,20 @@
 /* Overrides móviles sobre el sistema visual «Tinta» del escritorio. */
 
+/* Safe areas con edge-to-edge (targetSdk 35+): Capacitor 8 inyecta
+   --safe-area-inset-* con los píxeles reales porque env() puede valer 0
+   en el WebView de Android. Se toma el mayor de los dos. */
+:root {
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+
 html, body, #root { height: 100%; overflow: hidden; }
-body { overscroll-behavior: none; }
+body { overscroll-behavior: none; background: var(--bg); }
 
 .m-shell {
   display: flex; flex-direction: column;
   height: 100vh; height: 100dvh;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--sat);
 }
 .m-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 
@@ -19,7 +27,7 @@ body { overscroll-behavior: none; }
 .m-tabs {
   flex-shrink: 0; display: flex; background: var(--sidebar);
   border-top: 1px solid var(--rule);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--sab);
 }
 .m-tabs button {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -46,11 +54,11 @@ body { overscroll-behavior: none; }
 .m-ficha {
   position: fixed; inset: 0; z-index: 160; background: var(--bg);
   display: flex; flex-direction: column;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--sat);
   animation: pageIn .22s ease both;
 }
 .m-ficha-top { flex-shrink: 0; height: 46px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--rule); background: var(--sidebar); }
-.m-ficha-scroll { flex: 1; overflow-y: auto; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
+.m-ficha-scroll { flex: 1; overflow-y: auto; padding: 18px 16px calc(24px + var(--sab)); }
 .m-ficha-head { display: flex; gap: 16px; }
 .m-ficha-head .cover.big { width: 118px; height: 172px; }
 .m-ficha-meta { flex: 1; min-width: 0; }
@@ -75,10 +83,28 @@ body { overscroll-behavior: none; }
 .m-ch-go { color: var(--primary); font-size: 18px; }
 .m-ch-row .ch-read-mark { color: var(--green); }
 
-/* Lector reutilizado: respeta la safe-area inferior */
-.rd-bottom { padding-bottom: env(safe-area-inset-bottom); height: calc(52px + env(safe-area-inset-bottom)); }
+/* Lector reutilizado: respeta las safe-areas superior e inferior */
+.rd-top { padding-top: var(--sat); height: calc(46px + var(--sat)); }
+.rd-bottom { padding-bottom: var(--sab); height: calc(52px + var(--sab)); }
 .rd-zone { width: 34%; } /* zonas de toque más amplias */
 /* En móvil el ajuste por defecto conviene "ancho" para lectura vertical cómoda */
+
+/* Pestaña «Más» (Acerca de) */
+.m-about-ver { font-family: var(--mono); font-size: 11px; color: var(--muted2); letter-spacing: .08em; text-transform: uppercase; }
+.m-about-sec { margin-bottom: 22px; }
+.m-about-sec h2 { font-size: 15px; color: var(--text2); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.m-about-sec p { font-size: 13px; line-height: 1.65; color: var(--muted); }
+.m-about-mail { font-family: var(--mono); color: var(--primary) !important; }
+
+/* Aviso de primer arranque */
+.m-disclaimer { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(10,7,4,.82); padding: 24px; }
+.m-disclaimer-card {
+  background: var(--sidebar); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 26px 22px; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+}
+.m-disclaimer-mark { font-family: var(--serif); font-size: 42px; color: var(--primary); opacity: .8; line-height: 1; }
+.m-disclaimer-card h2 { font-size: 18px; color: var(--text); }
+.m-disclaimer-card p { font-size: 13px; line-height: 1.65; color: var(--muted); }
 
 @media (max-width: 380px) {
   .m-body .grid { grid-template-columns: repeat(2, 1fr); }

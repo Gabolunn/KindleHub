@@ -76,6 +76,12 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
       .catch(() => setImgs((c2) => ({ ...c2, [i]: '' })))
   }, [ch, count])
 
+  // Una página fallida se puede volver a pedir tocándola.
+  const retryPage = useCallback((i) => {
+    requested.current.delete(i)
+    fetchPage(i)
+  }, [fetchPage])
+
   // Precarga: en paginado, la actual y vecinas; en webtoon, hasta webtoonUpto.
   useEffect(() => {
     if (loading || !count) return
@@ -182,7 +188,13 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
     if (i == null || i >= count) return null
     const d = imgs[i]
     if (d === undefined || d === null) return <div className="rd-spin"><span /></div>
-    if (d === '') return <div className="rd-broken">Página {i + 1} no disponible</div>
+    if (d === '') {
+      return (
+        <div className="rd-broken rd-retry" onClick={() => retryPage(i)} role="button">
+          Página {i + 1} no disponible<br /><small>Toca para reintentar</small>
+        </div>
+      )
+    }
     return <img src={d} alt={`Página ${i + 1}`} />
   }
 

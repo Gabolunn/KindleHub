@@ -1,10 +1,12 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
+import { App as CapApp } from '@capacitor/app'
 import { useApp } from '@renderer/store.jsx'
 import Reader from '@renderer/components/Reader.jsx'
 import Inicio from '@renderer/pages/Inicio.jsx'
 import Toaster from '@renderer/components/Toaster.jsx'
 import BuscarMobile from './BuscarMobile.jsx'
 import FichaMobile from './FichaMobile.jsx'
+import AboutMobile, { Disclaimer } from './AboutMobile.jsx'
 
 const LANGS = ['es-la', 'es', 'en']
 const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -15,6 +17,31 @@ export default function App() {
   const [ficha, setFicha] = useState(null)   // { manga, chapters }
   const [loadingFicha, setLoadingFicha] = useState(false)
   const [reader, setReader] = useState(null)  // { manga, chapters, startIndex, startPage }
+  const [disclaimer, setDisclaimer] = useState(false)
+
+  // Aviso de primer arranque (una vez, persistido en settings).
+  useEffect(() => {
+    window.api.settings.get().then((s) => { if (!s.disclaimerAccepted) setDisclaimer(true) }).catch(() => {})
+  }, [])
+  const acceptDisclaimer = () => {
+    setDisclaimer(false)
+    window.api.settings.set({ disclaimerAccepted: true }).catch(() => {})
+  }
+
+  // Botón atrás de Android: cierra lo más "encima" primero; en Inicio minimiza
+  // la app (comportamiento estándar Android) en vez de matarla.
+  const backRef = useRef({})
+  backRef.current = { reader, ficha, tab }
+  useEffect(() => {
+    const sub = CapApp.addListener('backButton', () => {
+      const s = backRef.current
+      if (s.reader) setReader(null)
+      else if (s.ficha) setFicha(null)
+      else if (s.tab !== 'inicio') setTab('inicio')
+      else CapApp.minimizeApp().catch(() => {})
+    })
+    return () => { sub.then((h) => h.remove()).catch(() => {}) }
+  }, [])
 
   // Carga capítulos (con fallback multi-fuente) y abre la ficha; si hay
   // reanudación, abre el lector directo en el capítulo/página guardados.
@@ -55,6 +82,7 @@ export default function App() {
       <div className="m-body">
         {tab === 'inicio' && <Inicio onOpenManga={openManga} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
+        {tab === 'mas' && <AboutMobile />}
       </div>
 
       <nav className="m-tabs">
@@ -63,6 +91,9 @@ export default function App() {
         </button>
         <button className={tab === 'buscar' ? 'active' : ''} onClick={() => setTab('buscar')}>
           <span className="m-tab-ico">探</span>Buscar
+        </button>
+        <button className={tab === 'mas' ? 'active' : ''} onClick={() => setTab('mas')}>
+          <span className="m-tab-ico">墨</span>Más
         </button>
       </nav>
 
@@ -85,6 +116,7 @@ export default function App() {
           onClose={() => setReader(null)}
         />
       )}
+      {disclaimer && <Disclaimer onAccept={acceptDisclaimer} />}
       <Toaster />
     </div>
   )

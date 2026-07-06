@@ -26,7 +26,7 @@ async function saveTrack() {
 
 // ---------- persistencia de settings ----------
 const SET_KEY = 'kh-settings'
-const SETTINGS_DEFAULTS = { mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false }
+const SETTINGS_DEFAULTS = { mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false, disclaimerAccepted: false }
 async function loadSettings() {
   try {
     const { value } = await Preferences.get({ key: SET_KEY })

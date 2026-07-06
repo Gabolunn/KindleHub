@@ -19,6 +19,16 @@ export function qs(params = {}) {
   return parts.length ? '?' + parts.join('&') : ''
 }
 
+// CapacitorHttp no lanza en 4xx/5xx: sin esto, un error de la fuente se
+// intentaría parsear como si fuera una respuesta válida.
+function ensureOk(res, url) {
+  if (!res || typeof res.status !== 'number' || res.status < 200 || res.status >= 400) {
+    const status = res?.status ?? 'sin respuesta'
+    throw new Error(`Error de red (${status}) en ${new URL(url).hostname}`)
+  }
+  return res
+}
+
 export async function getText(url, { headers = {}, referer } = {}) {
   const res = await CapacitorHttp.request({
     method: 'GET',
@@ -26,6 +36,7 @@ export async function getText(url, { headers = {}, referer } = {}) {
     headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
     responseType: 'text'
   })
+  ensureOk(res, url)
   return typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
 }
 
@@ -36,6 +47,7 @@ export async function getJson(url, { headers = {}, referer } = {}) {
     headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
     responseType: 'json'
   })
+  ensureOk(res, url)
   return typeof res.data === 'string' ? JSON.parse(res.data) : res.data
 }
 
@@ -54,30 +66,39 @@ export async function postForm(url, bodyObj, { headers = {}, referer } = {}) {
     data: body,
     responseType: 'text'
   })
+  ensureOk(res, url)
   return typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
 }
 
 const imgCache = new Map()
 
-/** Descarga una imagen por HTTP nativo y la devuelve como data URL (base64). */
+/**
+ * Descarga una imagen por HTTP nativo y la devuelve como data URL (base64).
+ * Reintenta una vez ante fallo transitorio; si vuelve a fallar devuelve '' y
+ * el lector muestra "toca para reintentar" (los fallos nunca se cachean).
+ */
 export async function fetchImageDataUrl(url, referer = 'https://mangadex.org/') {
   if (!url) return ''
   if (imgCache.has(url)) return imgCache.get(url)
-  try {
-    const res = await CapacitorHttp.request({
-      method: 'GET',
-      url,
-      headers: { 'User-Agent': UA, Referer: referer },
-      responseType: 'blob' // en Android devuelve base64 en res.data
-    })
-    const ct = res.headers?.['Content-Type'] || res.headers?.['content-type'] || 'image/jpeg'
-    const b64 = typeof res.data === 'string' ? res.data : ''
-    if (!b64) return ''
-    const dataUrl = `data:${ct.split(';')[0]};base64,${b64}`
-    if (imgCache.size > 500) imgCache.clear()
-    imgCache.set(url, dataUrl)
-    return dataUrl
-  } catch {
-    return ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await CapacitorHttp.request({
+        method: 'GET',
+        url,
+        headers: { 'User-Agent': UA, Referer: referer },
+        responseType: 'blob' // en Android devuelve base64 en res.data
+      })
+      if (res.status < 200 || res.status >= 400) throw new Error(`HTTP ${res.status}`)
+      const ct = res.headers?.['Content-Type'] || res.headers?.['content-type'] || 'image/jpeg'
+      const b64 = typeof res.data === 'string' ? res.data : ''
+      if (!b64) throw new Error('respuesta vacía')
+      const dataUrl = `data:${ct.split(';')[0]};base64,${b64}`
+      if (imgCache.size > 500) imgCache.clear()
+      imgCache.set(url, dataUrl)
+      return dataUrl
+    } catch {
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 600))
+    }
   }
+  return ''
 }
