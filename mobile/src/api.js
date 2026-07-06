@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences'
-import { getConnector, searchAll, popular, norm } from './connectors.js'
+import { getConnector, searchAll, popular, topRated, norm } from './connectors.js'
 import { fetchImageDataUrl } from './net.js'
 
 // Implementa la MISMA interfaz que window.api del escritorio, para que los
@@ -64,6 +64,8 @@ const api = {
     search: (query) => searchAll(query),
     searchAll: (query) => searchAll(query),
     popular: () => popular(),
+    topRated: () => topRated(),
+    stats: (mangaId, source) => source === 'mangadex' ? getConnector('mangadex').stats(mangaId).catch(() => null) : Promise.resolve(null),
     chapters: (mangaId, opts = {}) => getConnector(opts.source).chapters(mangaId, { languages: opts.languages }),
     pages: async (payload) => {
       const conn = getConnector(payload.source)

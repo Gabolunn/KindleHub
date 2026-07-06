@@ -709,6 +709,9 @@ code { background: var(--paper-2); padding: 1px 6px; border-radius: 2px; font-si
 .rd-btn.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 700; }
 .rd-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 2px; overflow: auto; }
 .rd-root.fit-width .rd-stage, .rd-root.fit-original .rd-stage { align-items: flex-start; }
+/* Centrado vertical cuando la página cabe entera; si desborda, los márgenes
+   auto colapsan a 0 y queda anclada arriba (scrolleable desde el inicio). */
+.rd-root.fit-width .rd-stage img, .rd-root.fit-original .rd-stage img { margin-top: auto; margin-bottom: auto; }
 .rd-stage img { display: block; box-shadow: 0 8px 30px rgba(0,0,0,.6); background: #0d0a06; }
 .fit-height .rd-stage img { height: calc((100vh - 98px) * var(--rd-zoom, 1)); width: auto; max-width: none; }
 .fit-width .rd-stage img { width: calc(100% * var(--rd-zoom, 1)); height: auto; }

@@ -5,8 +5,13 @@ import { CapacitorHttp } from '@capacitor/core'
 // usa el DNS del sistema (Android suele traer "DNS privado" con DoH, así que el
 // bloqueo DNS del ISP normalmente no aplica en el teléfono).
 
-const UA =
+// MangaDex EXIGE un User-Agent honesto de app y devuelve 400 si un cliente
+// no-navegador finge ser Chrome (lo detecta por fingerprint TLS). Los sitios
+// con scraping (InManga/MangaOni) esperan lo contrario: un UA de navegador.
+const UA_APP = 'TintaManga/1.0 (Android; +https://github.com/Gabolunn/Tinta-Manga)'
+const UA_BROWSER =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
+const pickUA = (url) => /mangadex\.(org|network)/i.test(url) ? UA_APP : UA_BROWSER
 
 /** Serializa params respetando arrays como `clave[]=a&clave[]=b` (MangaDex). */
 export function qs(params = {}) {
@@ -33,7 +38,7 @@ export async function getText(url, { headers = {}, referer } = {}) {
   const res = await CapacitorHttp.request({
     method: 'GET',
     url,
-    headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
+    headers: { 'User-Agent': pickUA(url), ...(referer ? { Referer: referer } : {}), ...headers },
     responseType: 'text'
   })
   ensureOk(res, url)
@@ -44,7 +49,7 @@ export async function getJson(url, { headers = {}, referer } = {}) {
   const res = await CapacitorHttp.request({
     method: 'GET',
     url,
-    headers: { 'User-Agent': UA, ...(referer ? { Referer: referer } : {}), ...headers },
+    headers: { 'User-Agent': pickUA(url), ...(referer ? { Referer: referer } : {}), ...headers },
     responseType: 'json'
   })
   ensureOk(res, url)
@@ -57,7 +62,7 @@ export async function postForm(url, bodyObj, { headers = {}, referer } = {}) {
     method: 'POST',
     url,
     headers: {
-      'User-Agent': UA,
+      'User-Agent': pickUA(url),
       'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
       'X-Requested-With': 'XMLHttpRequest',
       ...(referer ? { Referer: referer } : {}),
@@ -85,7 +90,7 @@ export async function fetchImageDataUrl(url, referer = 'https://mangadex.org/') 
       const res = await CapacitorHttp.request({
         method: 'GET',
         url,
-        headers: { 'User-Agent': UA, Referer: referer },
+        headers: { 'User-Agent': pickUA(url), Referer: referer },
         responseType: 'blob' // en Android devuelve base64 en res.data
       })
       if (res.status < 200 || res.status >= 400) throw new Error(`HTTP ${res.status}`)

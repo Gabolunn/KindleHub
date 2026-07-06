@@ -7,6 +7,7 @@ export default function Inicio({ onOpenManga }) {
   const [progress, setProgress] = useState([])
   const [follows, setFollows] = useState([])
   const [popular, setPopular] = useState([])
+  const [topRated, setTopRated] = useState([])
   const [loadingPop, setLoadingPop] = useState(true)
   const [checking, setChecking] = useState(false)
 
@@ -18,6 +19,8 @@ export default function Inicio({ onOpenManga }) {
   useEffect(() => {
     load()
     window.api.manga.popular().then((p) => { setPopular(p); setLoadingPop(false) }).catch(() => setLoadingPop(false))
+    // Sección opcional: solo si la plataforma expone topRated (móvil).
+    window.api.manga.topRated?.().then(setTopRated).catch(() => {})
   }, [load])
 
   // Un objeto manga mínimo que openManga entiende (id, title, source, coverUrl).
@@ -115,6 +118,23 @@ export default function Inicio({ onOpenManga }) {
           </div>
         )}
       </section>
+
+      {topRated.length > 0 && (
+        <section className="home-sec">
+          <div className="home-sec-head"><h2>Mejor valorados</h2></div>
+          <div className="grid">
+            {topRated.map((m) => (
+              <button key={m.id} className="card cover-card" onClick={() => onOpenManga(m)}>
+                <div className="cover-wrap"><Cover url={m.coverUrl} alt={m.title} /></div>
+                <div className="card-body">
+                  <div className="card-title" title={m.title}>{m.title}</div>
+                  {m.tags?.length > 0 && <div className="card-meta">{m.tags[0]}</div>}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

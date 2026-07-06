@@ -79,6 +79,20 @@ const mangadex = {
     const files = dataSaver ? server.chapter.dataSaver : server.chapter.data
     const mode = dataSaver ? 'data-saver' : 'data'
     return { urls: files.map((f) => `${server.baseUrl}/${mode}/${server.chapter.hash}/${f}`), referer: 'https://mangadex.org/' }
+  },
+  async stats(mangaId) {
+    const data = await getJson(MDX + `/statistics/manga/${mangaId}`)
+    const s = data.statistics?.[mangaId] || {}
+    return { rating: s.rating?.bayesian || s.rating?.average || 0, follows: s.follows || 0 }
+  },
+  async topRated(limit = 24) {
+    const url = MDX + '/manga' + qs({
+      limit, 'includes[]': 'cover_art', 'order[rating]': 'desc',
+      hasAvailableChapters: 'true', 'availableTranslatedLanguage[]': ['es-la', 'es'],
+      'contentRating[]': ['safe', 'suggestive']
+    })
+    const data = await getJson(url)
+    return (data.data || []).map(mdxMap)
   }
 }
 
@@ -209,6 +223,10 @@ export async function searchAll(query) {
 
 export async function popular() {
   return mangadex.popular(24).catch(() => [])
+}
+
+export async function topRated() {
+  return mangadex.topRated(24).catch(() => [])
 }
 
 export { norm }

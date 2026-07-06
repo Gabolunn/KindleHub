@@ -70,6 +70,18 @@ body { overscroll-behavior: none; background: var(--bg); }
 .m-ficha .ficha-cta .btn { flex: 1; height: 46px; }
 .m-ficha-chtitle { font-size: 16px; color: var(--text2); margin: 18px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
 
+/* Herramientas de la lista de capítulos (filtro + orden) */
+.m-ch-tools { display: flex; gap: 8px; margin-bottom: 10px; }
+.m-ch-filter {
+  flex: 1; min-width: 0; height: 38px; padding: 0 12px;
+  background: var(--panel, #1b160f); border: 1px solid var(--bd3); border-radius: 3px;
+  color: var(--text); font-size: 14px;
+}
+.m-ch-filter::placeholder { color: var(--muted3); }
+.m-ch-filter:focus { outline: none; border-color: var(--primary); }
+.m-ch-tools .rd-btn { height: 38px; flex-shrink: 0; }
+.m-ch-empty { padding: 18px 6px; color: var(--muted2); font-size: 13px; }
+
 .m-ch-list { display: flex; flex-direction: column; }
 .m-ch-row {
   display: flex; align-items: center; gap: 10px; width: 100%;
