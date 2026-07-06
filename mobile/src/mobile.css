@@ -41,6 +41,15 @@ body { overscroll-behavior: none; background: var(--bg); }
 /* Grids reutilizados → columnas móviles */
 .m-body .grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .m-body .cont-row { gap: 12px; }
+
+/* Secciones de Inicio: carruseles horizontales (ahorran espacio vertical) */
+.m-body .home-sec .grid {
+  display: flex; overflow-x: auto; overscroll-behavior-x: contain;
+  gap: 12px; padding-bottom: 8px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.m-body .home-sec .grid::-webkit-scrollbar { display: none; }
+.m-body .home-sec .grid > .card { flex: 0 0 118px; }
 .m-body .cont-card { flex-basis: 250px; }
 .m-body .home-sec-head h2 { font-size: 18px; }
 .m-body .home-hero { padding: 18px 18px; gap: 16px; }
@@ -64,8 +73,9 @@ body { overscroll-behavior: none; background: var(--bg); }
 .m-ficha-meta { flex: 1; min-width: 0; }
 .m-ficha-title { font-size: 22px; line-height: 1.15; color: var(--text); }
 .m-ficha-status { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-top: 6px; }
-.m-ficha .ficha-stats { margin-top: 14px; }
-.m-ficha .ficha-stat { padding: 0 14px; }
+.m-ficha .ficha-stats { margin-top: 14px; flex-wrap: wrap; row-gap: 12px; }
+.m-ficha .ficha-stat { padding: 0 12px; }
+.m-ficha .ficha-stat .v { font-size: 19px; white-space: nowrap; }
 .m-ficha .ficha-cta { margin: 18px 0; }
 .m-ficha .ficha-cta .btn { flex: 1; height: 46px; }
 .m-ficha-chtitle { font-size: 16px; color: var(--text2); margin: 18px 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
@@ -100,6 +110,16 @@ body { overscroll-behavior: none; background: var(--bg); }
 .rd-bottom { padding-bottom: var(--sab); height: calc(52px + var(--sab)); }
 .rd-zone { width: 34%; } /* zonas de toque más amplias */
 /* En móvil el ajuste por defecto conviene "ancho" para lectura vertical cómoda */
+
+/* Página de lista completa («Ver todos») */
+.m-lista-title { font-family: var(--serif); font-size: 16px; color: var(--text); margin-left: 8px; }
+.m-lista-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.m-lista-rank {
+  position: absolute; top: 0; left: 0; min-width: 26px; padding: 3px 7px;
+  background: rgba(10,7,4,.82); color: var(--primary);
+  font-family: var(--mono); font-size: 12px; font-weight: 700; text-align: center;
+  border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
 
 /* Pestaña «Más» (Acerca de) */
 .m-about-ver { font-family: var(--mono); font-size: 11px; color: var(--muted2); letter-spacing: .08em; text-transform: uppercase; }

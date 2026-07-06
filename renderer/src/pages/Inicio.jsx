@@ -2,7 +2,9 @@ import React, { useEffect, useState, useCallback } from 'react'
 import { useApp } from '../store.jsx'
 import Cover from '../components/Cover.jsx'
 
-export default function Inicio({ onOpenManga }) {
+// onVerTodos (opcional, móvil): las secciones muestran solo 9 títulos y un
+// botón "Ver todos" que abre la lista completa en su propia página.
+export default function Inicio({ onOpenManga, onVerTodos }) {
   const { toast } = useApp()
   const [progress, setProgress] = useState([])
   const [follows, setFollows] = useState([])
@@ -40,6 +42,8 @@ export default function Inicio({ onOpenManga }) {
   }
 
   const hasAny = progress.length || follows.length
+  const compact = typeof onVerTodos === 'function'
+  const shown = (list) => compact ? list.slice(0, 9) : list
 
   return (
     <div className="page">
@@ -99,14 +103,19 @@ export default function Inicio({ onOpenManga }) {
       )}
 
       <section className="home-sec">
-        <div className="home-sec-head"><h2>Populares</h2></div>
+        <div className="home-sec-head">
+          <h2>Populares</h2>
+          {compact && popular.length > 9 && (
+            <button className="btn small" onClick={() => onVerTodos('Populares', popular)}>Ver todos ›</button>
+          )}
+        </div>
         {loadingPop ? (
           <div className="loading">Cargando populares…</div>
         ) : popular.length === 0 ? (
           <div className="empty">No se pudieron cargar los populares (revisa tu conexión).</div>
         ) : (
           <div className="grid">
-            {popular.map((m) => (
+            {shown(popular).map((m) => (
               <button key={m.id} className="card cover-card" onClick={() => onOpenManga(m)}>
                 <div className="cover-wrap"><Cover url={m.coverUrl} alt={m.title} /></div>
                 <div className="card-body">
@@ -121,9 +130,14 @@ export default function Inicio({ onOpenManga }) {
 
       {topRated.length > 0 && (
         <section className="home-sec">
-          <div className="home-sec-head"><h2>Mejor valorados</h2></div>
+          <div className="home-sec-head">
+            <h2>Mejor valorados</h2>
+            {compact && topRated.length > 9 && (
+              <button className="btn small" onClick={() => onVerTodos('Mejor valorados', topRated)}>Ver todos ›</button>
+            )}
+          </div>
           <div className="grid">
-            {topRated.map((m) => (
+            {shown(topRated).map((m) => (
               <button key={m.id} className="card cover-card" onClick={() => onOpenManga(m)}>
                 <div className="cover-wrap"><Cover url={m.coverUrl} alt={m.title} /></div>
                 <div className="card-body">

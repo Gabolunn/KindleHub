@@ -6,6 +6,7 @@ import Inicio from '@renderer/pages/Inicio.jsx'
 import Toaster from '@renderer/components/Toaster.jsx'
 import BuscarMobile from './BuscarMobile.jsx'
 import FichaMobile from './FichaMobile.jsx'
+import ListaMobile from './ListaMobile.jsx'
 import AboutMobile, { Disclaimer } from './AboutMobile.jsx'
 
 const LANGS = ['es-la', 'es', 'en']
@@ -17,6 +18,7 @@ export default function App() {
   const [ficha, setFicha] = useState(null)   // { manga, chapters }
   const [loadingFicha, setLoadingFicha] = useState(false)
   const [reader, setReader] = useState(null)  // { manga, chapters, startIndex, startPage }
+  const [lista, setLista] = useState(null)    // { title, items } — página "Ver todos"
   const [disclaimer, setDisclaimer] = useState(false)
 
   // Aviso de primer arranque (una vez, persistido en settings).
@@ -31,12 +33,13 @@ export default function App() {
   // Botón atrás de Android: cierra lo más "encima" primero; en Inicio minimiza
   // la app (comportamiento estándar Android) en vez de matarla.
   const backRef = useRef({})
-  backRef.current = { reader, ficha, tab }
+  backRef.current = { reader, ficha, lista, tab }
   useEffect(() => {
     const sub = CapApp.addListener('backButton', () => {
       const s = backRef.current
       if (s.reader) setReader(null)
       else if (s.ficha) setFicha(null)
+      else if (s.lista) setLista(null)
       else if (s.tab !== 'inicio') setTab('inicio')
       else CapApp.minimizeApp().catch(() => {})
     })
@@ -80,7 +83,7 @@ export default function App() {
   return (
     <div className="m-shell">
       <div className="m-body">
-        {tab === 'inicio' && <Inicio onOpenManga={openManga} />}
+        {tab === 'inicio' && <Inicio onOpenManga={openManga} onVerTodos={(title, items) => setLista({ title, items })} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
         {tab === 'mas' && <AboutMobile />}
       </div>
@@ -97,6 +100,14 @@ export default function App() {
         </button>
       </nav>
 
+      {lista && (
+        <ListaMobile
+          title={lista.title}
+          items={lista.items}
+          onOpenManga={openManga}
+          onClose={() => setLista(null)}
+        />
+      )}
       {ficha && (
         <FichaMobile
           manga={ficha.manga}

@@ -20,7 +20,7 @@ function mdxMap(m) {
   return {
     id: m.id,
     title: mdxTitle(m.attributes),
-    description: m.attributes?.description?.es || m.attributes?.description?.en || Object.values(m.attributes?.description || {})[0] || '',
+    description: m.attributes?.description?.es || m.attributes?.description?.['es-la'] || m.attributes?.description?.en || Object.values(m.attributes?.description || {})[0] || '',
     status: m.attributes?.status || '',
     year: m.attributes?.year || null,
     tags: (m.attributes?.tags || []).map((t) => t.attributes?.name?.es || t.attributes?.name?.en).filter(Boolean).slice(0, 3),
@@ -221,12 +221,22 @@ export async function searchAll(query) {
   return [...byTitle.values()]
 }
 
+// Caché en memoria (10 min): volver a Inicio no re-pide las listas.
+const listCache = new Map() // key -> { at, items }
+async function cached(key, fetcher) {
+  const hit = listCache.get(key)
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.items
+  const items = await fetcher().catch(() => [])
+  if (items.length) listCache.set(key, { at: Date.now(), items })
+  return items
+}
+
 export async function popular() {
-  return mangadex.popular(24).catch(() => [])
+  return cached('popular', () => mangadex.popular(48))
 }
 
 export async function topRated() {
-  return mangadex.topRated(24).catch(() => [])
+  return cached('topRated', () => mangadex.topRated(48))
 }
 
 export { norm }
