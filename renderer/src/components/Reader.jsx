@@ -35,6 +35,15 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
   // aunque se haya abierto con un clic fuera de él (p. ej. desde Inicio).
   useEffect(() => { rootRef.current?.focus() }, [])
 
+  // Móvil: mantiene la pantalla encendida mientras se lee (no-op en escritorio).
+  useEffect(() => {
+    window.api.reader?.keepAwake?.(true)
+    return () => { window.api.reader?.keepAwake?.(false) }
+  }, [])
+
+  // Doble clic/toque en el centro: alterna zoom.
+  const onDblClick = useCallback(() => setZoom((z) => (z === 1 ? 1.8 : 1)), [])
+
   const ch = chapters[chIdx]
   const two = mode === 'double'
   const webtoon = mode === 'webtoon'
@@ -229,7 +238,7 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
           </div>
         </div>
       ) : webtoon ? (
-        <div className="rd-stage webtoon" ref={stageRef} onScroll={onScroll} onWheel={onWheel}>
+        <div className="rd-stage webtoon" ref={stageRef} onScroll={onScroll} onWheel={onWheel} onDoubleClick={onDblClick}>
           <div className="rd-strip">
             {Array.from({ length: Math.min(webtoonUpto, count) }, (_, i) => <Img key={i} i={i} />)}
             {webtoonUpto < count && <div className="rd-spin"><span /></div>}
@@ -239,7 +248,7 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
         <>
           <div className="rd-zone rd-zl" onClick={() => rtl ? next() : prev()} />
           <div className="rd-zone rd-zr" onClick={() => rtl ? prev() : next()} />
-          <div className="rd-stage" onWheel={onWheel}>
+          <div className="rd-stage" onWheel={onWheel} onDoubleClick={onDblClick}>
             {two ? (
               rtl ? <><Img i={pageIdx + 1} /><Img i={pageIdx} /></> : <><Img i={pageIdx} /><Img i={pageIdx + 1} /></>
             ) : <Img i={pageIdx} />}

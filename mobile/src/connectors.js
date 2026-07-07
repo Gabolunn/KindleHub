@@ -20,6 +20,9 @@ function mdxMap(m) {
   return {
     id: m.id,
     title: mdxTitle(m.attributes),
+    // Títulos alternativos (p. ej. "Solo Leveling" para "Na Honjaman Level Up"):
+    // el fallback multi-fuente los usa para encontrar el manga en otros sitios.
+    altTitles: (m.attributes?.altTitles || []).map((t) => t.es || t['es-la'] || t.en || Object.values(t)[0]).filter(Boolean).slice(0, 5),
     description: m.attributes?.description?.es || m.attributes?.description?.['es-la'] || m.attributes?.description?.en || Object.values(m.attributes?.description || {})[0] || '',
     status: m.attributes?.status || '',
     year: m.attributes?.year || null,
@@ -84,6 +87,32 @@ const mangadex = {
     const data = await getJson(MDX + `/statistics/manga/${mangaId}`)
     const s = data.statistics?.[mangaId] || {}
     return { rating: s.rating?.bayesian || s.rating?.average || 0, follows: s.follows || 0 }
+  },
+  async tags() {
+    const ES = {
+      'Action': 'Acción', 'Adventure': 'Aventura', 'Comedy': 'Comedia', 'Drama': 'Drama',
+      'Fantasy': 'Fantasía', 'Horror': 'Horror', 'Mystery': 'Misterio', 'Romance': 'Romance',
+      'Sci-Fi': 'Ciencia ficción', 'Slice of Life': 'Vida cotidiana', 'Sports': 'Deportes',
+      'Psychological': 'Psicológico', 'Thriller': 'Thriller', 'Historical': 'Histórico',
+      'Isekai': 'Isekai', 'Mecha': 'Mecha', 'Medical': 'Médico', 'Music': 'Música',
+      'Philosophical': 'Filosófico', 'Tragedy': 'Tragedia', 'Wuxia': 'Wuxia',
+      'Boys’ Love': 'Boys Love', 'Girls’ Love': 'Girls Love', 'Crime': 'Crimen',
+      'Magical Girls': 'Chicas mágicas', 'Superhero': 'Superhéroes'
+    }
+    const data = await getJson(MDX + '/manga/tag')
+    return (data.data || [])
+      .filter((t) => t.attributes?.group === 'genre')
+      .map((t) => ({ id: t.id, name: ES[t.attributes?.name?.en] || t.attributes?.name?.en || '?' }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  },
+  async byTag(tagId, limit = 48) {
+    const url = MDX + '/manga' + qs({
+      limit, 'includes[]': 'cover_art', 'includedTags[]': tagId, 'order[followedCount]': 'desc',
+      hasAvailableChapters: 'true', 'availableTranslatedLanguage[]': ['es-la', 'es', 'en'],
+      'contentRating[]': ['safe', 'suggestive']
+    })
+    const data = await getJson(url)
+    return (data.data || []).map(mdxMap)
   },
   async topRated(limit = 24) {
     const url = MDX + '/manga' + qs({
@@ -237,6 +266,14 @@ export async function popular() {
 
 export async function topRated() {
   return cached('topRated', () => mangadex.topRated(48))
+}
+
+export async function genreTags() {
+  return cached('tags', () => mangadex.tags())
+}
+
+export async function byTag(tagId) {
+  return cached('tag:' + tagId, () => mangadex.byTag(tagId))
 }
 
 export { norm }

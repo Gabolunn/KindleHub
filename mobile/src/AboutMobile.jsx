@@ -3,20 +3,16 @@ import pkg from '../package.json'
 
 const CONTACT_EMAIL = 'i72303821@gmail.com'
 
-/** Pestaña «Más»: información de la app, aviso de contenido y privacidad. */
-export default function AboutMobile() {
+/** Secciones informativas (se muestran al final del Perfil). */
+export function AboutSections() {
   return (
-    <div className="page m-about">
-      <div className="page-head">
-        <h1>Tinta Manga</h1>
-        <p className="m-about-ver">Versión {pkg.version}</p>
-      </div>
-
+    <>
       <section className="m-about-sec">
-        <h2>Qué es esta app</h2>
+        <h2>Acerca de Tinta Manga</h2>
         <p>
-          Tinta Manga es un lector y agregador: busca manga en fuentes públicas de
-          terceros y lo muestra en un lector cómodo, con seguimiento de tu lectura.
+          Versión {pkg.version}. Tinta Manga es un lector y agregador: busca manga en
+          fuentes públicas de terceros y lo muestra en un lector cómodo, con
+          seguimiento de tu lectura.
         </p>
       </section>
 
@@ -34,10 +30,8 @@ export default function AboutMobile() {
         <h2>Privacidad</h2>
         <p>
           La app no recolecta ni comparte datos personales. No hay cuentas, ni
-          anuncios, ni analíticas. Tu seguimiento de lectura (series seguidas,
-          progreso, capítulos leídos) se guarda únicamente en este dispositivo y
-          se borra al desinstalar la app. Las peticiones de contenido van
-          directamente desde tu dispositivo a las fuentes de terceros.
+          anuncios, ni analíticas. Tu perfil y tu seguimiento de lectura se guardan
+          únicamente en este dispositivo y se borran al desinstalar la app.
         </p>
       </section>
 
@@ -45,7 +39,7 @@ export default function AboutMobile() {
         <h2>Contacto</h2>
         <p className="m-about-mail">{CONTACT_EMAIL}</p>
       </section>
-    </div>
+    </>
   )
 }
 

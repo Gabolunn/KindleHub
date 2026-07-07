@@ -77,6 +77,21 @@ export async function postForm(url, bodyObj, { headers = {}, referer } = {}) {
 
 const imgCache = new Map()
 
+/** Imagen cruda (base64 + content-type), para guardar en disco (descargas). */
+export async function fetchImageRaw(url, referer = 'https://mangadex.org/') {
+  const res = await CapacitorHttp.request({
+    method: 'GET',
+    url,
+    headers: { 'User-Agent': pickUA(url), Referer: referer },
+    responseType: 'blob'
+  })
+  if (res.status < 200 || res.status >= 400) throw new Error(`HTTP ${res.status}`)
+  const ct = (res.headers?.['Content-Type'] || res.headers?.['content-type'] || 'image/jpeg').split(';')[0]
+  const b64 = typeof res.data === 'string' ? res.data : ''
+  if (!b64) throw new Error('respuesta vacía')
+  return { b64, ct }
+}
+
 /**
  * Descarga una imagen por HTTP nativo y la devuelve como data URL (base64).
  * Reintenta una vez ante fallo transitorio; si vuelve a fallar devuelve '' y

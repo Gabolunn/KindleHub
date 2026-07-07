@@ -7,9 +7,10 @@ import Toaster from '@renderer/components/Toaster.jsx'
 import BuscarMobile from './BuscarMobile.jsx'
 import FichaMobile from './FichaMobile.jsx'
 import ListaMobile from './ListaMobile.jsx'
-import AboutMobile, { Disclaimer } from './AboutMobile.jsx'
+import PerfilMobile from './PerfilMobile.jsx'
+import { Disclaimer } from './AboutMobile.jsx'
+import { langsFor } from './api.js'
 
-const LANGS = ['es-la', 'es', 'en']
 const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export default function App() {
@@ -51,21 +52,29 @@ export default function App() {
   const openManga = useCallback(async (manga, resume) => {
     setLoadingFicha(true)
     try {
+      const LANGS = langsFor((await window.api.settings.get().catch(() => ({}))).lang)
       let chapters = []
       try { chapters = await window.api.manga.chapters(manga.id, { source: manga.source, languages: LANGS }) } catch { chapters = [] }
       let used = manga
       if (!chapters.length) {
-        for (const src of ['mangadex', 'inmanga', 'mangamx'].filter((s) => s !== manga.source)) {
-          try {
-            const res = await window.api.manga.search(manga.title, src)
-            const m = res.find((r) => norm(r.title) === norm(manga.title)) || res[0]
-            if (!m) continue
-            const c2 = await window.api.manga.chapters(m.id, { source: src, languages: LANGS })
-            if (c2.length) { chapters = c2; used = { ...manga, id: m.id, source: src, coverUrl: manga.coverUrl || m.coverUrl }; break }
-          } catch { /* siguiente */ }
+        // Fallback multi-fuente: busca por el título y sus títulos alternativos
+        // (muchos títulos tienen nombre romanizado en MangaDex y otro en los
+        // sitios en español, p. ej. "Na Honjaman Level Up" vs "Solo Leveling").
+        const candidates = [manga.title, ...(manga.altTitles || [])].slice(0, 4)
+        outer: for (const cand of candidates) {
+          let res = []
+          try { res = await window.api.manga.search(cand) } catch { res = [] }
+          const others = res.filter((r) => !(r.source === manga.source && r.id === manga.id))
+          const ordered = [...others.filter((r) => norm(r.title) === norm(cand)), ...others.filter((r) => norm(r.title) !== norm(cand))]
+          for (const m of ordered.slice(0, 3)) {
+            try {
+              const c2 = await window.api.manga.chapters(m.id, { source: m.source, languages: LANGS })
+              if (c2.length) { chapters = c2; used = { ...manga, id: m.id, source: m.source, coverUrl: manga.coverUrl || m.coverUrl }; break outer }
+            } catch { /* siguiente */ }
+          }
         }
       }
-      if (!chapters.length) { toast('No se encontraron capítulos en ninguna fuente.', 'info'); return }
+      if (!chapters.length) { toast('Este manga no está disponible en español ni en inglés en ninguna fuente.', 'info'); return }
       setFicha({ manga: used, chapters })
       if (resume) {
         const idx = chapters.findIndex((c) => String(c.chapter) === String(resume.chapterNum))
@@ -85,7 +94,7 @@ export default function App() {
       <div className="m-body">
         {tab === 'inicio' && <Inicio onOpenManga={openManga} onVerTodos={(title, items) => setLista({ title, items })} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
-        {tab === 'mas' && <AboutMobile />}
+        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} />}
       </div>
 
       <nav className="m-tabs">
@@ -95,8 +104,8 @@ export default function App() {
         <button className={tab === 'buscar' ? 'active' : ''} onClick={() => setTab('buscar')}>
           <span className="m-tab-ico">探</span>Buscar
         </button>
-        <button className={tab === 'mas' ? 'active' : ''} onClick={() => setTab('mas')}>
-          <span className="m-tab-ico">墨</span>Más
+        <button className={tab === 'perfil' ? 'active' : ''} onClick={() => setTab('perfil')}>
+          <span className="m-tab-ico">私</span>Perfil
         </button>
       </nav>
 
@@ -112,7 +121,7 @@ export default function App() {
         <FichaMobile
           manga={ficha.manga}
           chapters={ficha.chapters}
-          onRead={(i, page) => openReader(ficha.chapters, ficha.manga, i, page)}
+          onRead={(chs, i, page) => openReader(chs, ficha.manga, i, page)}
           onClose={() => setFicha(null)}
         />
       )}

@@ -112,7 +112,11 @@ export default function Inicio({ onOpenManga, onVerTodos }) {
         {loadingPop ? (
           <div className="loading">Cargando populares…</div>
         ) : popular.length === 0 ? (
-          <div className="empty">No se pudieron cargar los populares (revisa tu conexión).</div>
+          <div className="empty">
+            {compact
+              ? 'No se pudieron cargar los populares. Si tu internet funciona, tu operador puede estar bloqueando la fuente: activa «DNS privado» (dns.google) en los Ajustes de Android. Más detalles en Perfil → Estado de MangaDex.'
+              : 'No se pudieron cargar los populares (revisa tu conexión).'}
+          </div>
         ) : (
           <div className="grid">
             {shown(popular).map((m) => (

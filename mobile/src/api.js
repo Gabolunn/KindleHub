@@ -1,6 +1,8 @@
 import { Preferences } from '@capacitor/preferences'
-import { getConnector, searchAll, popular, topRated, norm } from './connectors.js'
-import { fetchImageDataUrl } from './net.js'
+import { KeepAwake } from '@capacitor-community/keep-awake'
+import { getConnector, searchAll, popular, topRated, genreTags, byTag, norm } from './connectors.js'
+import { fetchImageDataUrl, getText } from './net.js'
+import * as dl from './downloads.js'
 
 // Implementa la MISMA interfaz que window.api del escritorio, para que los
 // componentes React (Inicio, Manga, Reader…) funcionen sin cambios. La red va
@@ -26,7 +28,17 @@ async function saveTrack() {
 
 // ---------- persistencia de settings ----------
 const SET_KEY = 'kh-settings'
-const SETTINGS_DEFAULTS = { mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false, disclaimerAccepted: false }
+const SETTINGS_DEFAULTS = {
+  mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false, disclaimerAccepted: false,
+  lang: 'es',        // idioma preferido del contenido: 'es' | 'en'
+  keepAwake: true,   // mantener la pantalla encendida en el lector
+  userName: ''       // nombre local para el Perfil (solo en este dispositivo)
+}
+
+/** Orden de idiomas según la preferencia del usuario. */
+export function langsFor(lang) {
+  return lang === 'en' ? ['en', 'es-la', 'es'] : ['es-la', 'es', 'en']
+}
 async function loadSettings() {
   try {
     const { value } = await Preferences.get({ key: SET_KEY })
@@ -56,7 +68,12 @@ const api = {
     tools: () => Promise.resolve({}),
     pickFolder: () => Promise.resolve(null),
     pickExe: () => Promise.resolve(null),
-    openPath: () => Promise.resolve(true)
+    openPath: () => Promise.resolve(true),
+    // Sondeo de MangaDex: distingue "sin internet" de "ISP bloquea el DNS".
+    probeMangadex: async () => {
+      try { await getText('https://api.mangadex.org/ping'); return { ok: true } }
+      catch (err) { return { ok: false, error: err.message } }
+    }
   },
 
   manga: {
@@ -65,9 +82,14 @@ const api = {
     searchAll: (query) => searchAll(query),
     popular: () => popular(),
     topRated: () => topRated(),
+    tags: () => genreTags(),
+    byTag: (tagId) => byTag(tagId),
     stats: (mangaId, source) => source === 'mangadex' ? getConnector('mangadex').stats(mangaId).catch(() => null) : Promise.resolve(null),
     chapters: (mangaId, opts = {}) => getConnector(opts.source).chapters(mangaId, { languages: opts.languages }),
     pages: async (payload) => {
+      // Primero lo descargado (funciona sin conexión).
+      const local = await dl.localPages(payload.chapterId).catch(() => null)
+      if (local) return { count: local }
       const conn = getConnector(payload.source)
       const { urls, referer } = await conn.pages(payload)
       pageCache.set(payload.chapterId, { urls, referer })
@@ -75,11 +97,19 @@ const api = {
       return { count: urls.length }
     },
     page: async (chapterId, index) => {
+      if (await dl.isDownloaded(chapterId).catch(() => false)) return dl.localPage(chapterId, index)
       const entry = pageCache.get(chapterId)
       if (!entry) throw new Error('El capítulo aún no está abierto.')
       return fetchImageDataUrl(entry.urls[index], entry.referer)
     },
-    download: () => Promise.reject(new Error('La descarga no está disponible en el móvil.'))
+    download: () => Promise.reject(new Error('Usa el botón de descarga de cada capítulo.'))
+  },
+
+  downloads: {
+    isDownloaded: (chapterId) => dl.isDownloaded(chapterId),
+    download: (manga, ch, onProgress) => dl.downloadChapter(manga, ch, onProgress),
+    remove: (chapterId) => dl.removeChapter(chapterId),
+    list: () => dl.listDownloads()
   },
 
   track: {
@@ -150,7 +180,21 @@ const api = {
   library: { list: () => Promise.resolve([]), remove: noop, openFolder: noop, openFile: noop, convert: noop, send: () => Promise.reject(new Error('No disponible en móvil.')) },
   usb: { list: () => Promise.resolve([]), copy: () => Promise.reject(new Error('No disponible en móvil.')) },
   preview: { item: noop },
-  reader: { open: noop },
+  reader: {
+    open: noop,
+    // Mantiene la pantalla encendida mientras el lector está abierto (opt-out en Perfil).
+    keepAwake: async (on) => {
+      try {
+        if (on) {
+          const s = await loadSettings()
+          if (!s.keepAwake) return
+          await KeepAwake.keepAwake()
+        } else {
+          await KeepAwake.allowSleep()
+        }
+      } catch { /* plugin no disponible */ }
+    }
+  },
   email: { test: () => Promise.reject(new Error('No disponible en móvil.')) },
   watch: { start: noop, stop: noop, status: () => Promise.resolve({ watching: false, folder: '' }) },
   win: { minimize: noop, maximize: noop, close: noop },
