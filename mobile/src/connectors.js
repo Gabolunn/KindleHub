@@ -6,6 +6,11 @@ import { getText, getJson, postForm, qs } from './net.js'
 
 const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
+// Contenido +18 (MangaDex): solo se habilita con sesión iniciada (api.js).
+let adultEnabled = false
+export function setAdultContent(on) { adultEnabled = !!on }
+const ratings = () => adultEnabled ? ['safe', 'suggestive', 'erotica', 'pornographic'] : ['safe', 'suggestive']
+
 // ---------------- MangaDex ----------------
 const MDX = 'https://api.mangadex.org'
 const COVERS = 'https://uploads.mangadex.org/covers'
@@ -37,7 +42,7 @@ const mangadex = {
   async search(query) {
     const url = MDX + '/manga' + qs({
       title: query, limit: 48, 'includes[]': 'cover_art', 'order[relevance]': 'desc',
-      'contentRating[]': ['safe', 'suggestive', 'erotica', 'pornographic']
+      'contentRating[]': ratings()
     })
     const data = await getJson(url)
     return (data.data || []).map(mdxMap)
@@ -57,7 +62,7 @@ const mangadex = {
     for (let i = 0; i < 20; i++) {
       const url = MDX + `/manga/${mangaId}/feed` + qs({
         limit: 100, offset, 'translatedLanguage[]': languages, 'order[chapter]': 'asc',
-        'includes[]': 'scanlation_group', 'contentRating[]': ['safe', 'suggestive', 'erotica', 'pornographic']
+        'includes[]': 'scanlation_group', 'contentRating[]': ratings()
       })
       const data = await getJson(url)
       const batch = data.data || []
@@ -119,7 +124,7 @@ const mangadex = {
     const url = MDX + '/manga' + qs({
       limit, 'includes[]': 'cover_art', 'includedTags[]': tagId, 'order[followedCount]': 'desc',
       hasAvailableChapters: 'true', 'availableTranslatedLanguage[]': ['es-la', 'es', 'en'],
-      'contentRating[]': ['safe', 'suggestive']
+      'contentRating[]': ratings()
     })
     const data = await getJson(url)
     return (data.data || []).map(mdxMap)
@@ -246,22 +251,37 @@ const ORDER = [mangadex, inmanga, mangamx]
 export function getConnector(id) { return CONNECTORS[id] || mangadex }
 
 export async function searchAll(query) {
+  const q = norm(query)
   const lists = await Promise.all(ORDER.map((c) => c.search(query).catch(() => [])))
   const byTitle = new Map()
+  let i = 0
   for (const list of lists) {
     for (const r of list) {
       const k = norm(r.title)
       if (!k) continue
       const ex = byTitle.get(k)
-      if (!ex) byTitle.set(k, r)
-      else if (!ex.coverUrl && r.coverUrl) byTitle.set(k, r)
+      if (!ex) byTitle.set(k, { r, idx: i++ })
+      else if (!ex.r.coverUrl && r.coverUrl) ex.r = r
     }
   }
-  return [...byTitle.values()]
+  // Ranking: el título original/principal primero (coincidencia exacta), luego
+  // los que empiezan igual (spin-offs: "X 0", "X Gaiden"…), luego el resto en
+  // el orden de relevancia de la fuente.
+  const scored = [...byTitle.values()].map(({ r, idx }) => {
+    const t = norm(r.title)
+    let s = 0
+    if (t === q) s += 10000
+    else if ((r.altTitles || []).some((a) => norm(a) === q)) s += 8000
+    else if (t.startsWith(q)) s += 5000
+    else if (t.includes(q)) s += 2000
+    return { r, s: s - idx }
+  })
+  return scored.sort((a, b) => b.s - a.s).map((x) => x.r)
 }
 
 // Caché en memoria (10 min): volver a Inicio no re-pide las listas.
 const listCache = new Map() // key -> { at, items }
+export function clearListCache() { listCache.clear() }
 async function cached(key, fetcher) {
   const hit = listCache.get(key)
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.items

@@ -29,9 +29,11 @@ export function AboutSections() {
       <section className="m-about-sec">
         <h2>Privacidad</h2>
         <p>
-          La app no recolecta ni comparte datos personales. No hay cuentas, ni
-          anuncios, ni analíticas. Tu perfil y tu seguimiento de lectura se guardan
-          únicamente en este dispositivo y se borran al desinstalar la app.
+          Sin cuenta, la app no recolecta ningún dato: todo vive en este dispositivo.
+          Si creas una cuenta (opcional), tu correo y tu actividad de lectura se
+          guardan cifrados en la nube solo para sincronizar entre dispositivos;
+          nunca se comparten ni se usan para publicidad, y puedes eliminarlos desde
+          Perfil → Eliminar cuenta. Sin anuncios ni analíticas, con o sin cuenta.
         </p>
       </section>
 

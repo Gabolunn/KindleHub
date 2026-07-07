@@ -28,9 +28,17 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
   const [downloads, setDownloads] = useState([])
   const [history, setHistory] = useState([])
   const [mdx, setMdx] = useState(null) // null=probando, true/false
+  const [account, setAccount] = useState(null)
+  const [authMode, setAuthMode] = useState('in') // 'in' | 'up'
+  const [authName, setAuthName] = useState('')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPass, setAuthPass] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [syncing, setSyncing] = useState(false)
 
   const load = useCallback(() => {
     window.api.settings.get().then(setSettings)
+    window.api.account?.current().then(setAccount)
     window.api.track.follows().then(setFollows)
     window.api.track.history?.().then(setHistory).catch(() => {})
     window.api.track.progress().then((p) => {
@@ -81,6 +89,42 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
     window.api.downloads.list().then(setDownloads)
   }
 
+  async function submitAuth() {
+    if (!authEmail.trim() || !authPass) { toast('Escribe correo y contraseña.', 'info'); return }
+    setAuthBusy(true)
+    try {
+      const u = authMode === 'up'
+        ? await window.api.account.signUp(authName.trim() || settings.userName || 'Lector/a', authEmail.trim(), authPass)
+        : await window.api.account.signIn(authEmail.trim(), authPass)
+      setAccount(u)
+      setAuthPass('')
+      toast(authMode === 'up' ? 'Cuenta creada y datos sincronizados.' : 'Sesión iniciada y datos sincronizados.', 'success')
+      load()
+    } catch (err) {
+      toast(err.message === 'SESION_CADUCADA' ? 'La sesión caducó; inicia sesión de nuevo.' : err.message, 'error')
+    } finally { setAuthBusy(false) }
+  }
+
+  async function doSyncNow() {
+    setSyncing(true)
+    try { await window.api.account.syncNow(); toast('Sincronizado.', 'success'); load() }
+    catch (err) { toast('Error al sincronizar: ' + err.message, 'error') }
+    finally { setSyncing(false) }
+  }
+
+  async function doSignOut() {
+    await window.api.account.signOut()
+    setAccount(null)
+    toast('Sesión cerrada. Tus datos siguen guardados en este dispositivo.', 'info')
+    load()
+  }
+
+  async function doDeleteAccount() {
+    if (!window.confirm('¿Eliminar tu cuenta? Se borran tus datos guardados en la nube y se cierra la sesión. Los datos locales de este teléfono se conservan.')) return
+    try { await window.api.account.deleteAccount(); setAccount(null); toast('Datos de la nube eliminados.', 'success'); load() }
+    catch (err) { toast('Error: ' + err.message, 'error') }
+  }
+
   if (!settings) return <div className="page"><div className="loading">Cargando perfil…</div></div>
 
   const name = settings.userName || 'Lector/a'
@@ -116,6 +160,42 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
         <div className="m-pstat"><div className="v">{progress.length}</div><div className="l">Leyendo</div></div>
         <div className="m-pstat"><div className="v accent">{readCount}</div><div className="l">Caps. leídos</div></div>
       </div>
+
+      {/* Cuenta */}
+      <section className="m-perfil-sec">
+        <h2>Cuenta</h2>
+        {account ? (
+          <>
+            <div className="m-set-row">
+              <div className="m-set-info">
+                <div className="m-set-name">{account.email}</div>
+                <div className="m-set-desc">Historial, leídos y series seguidas sincronizados en la nube.</div>
+              </div>
+              <button className="rd-btn" disabled={syncing} onClick={doSyncNow}>{syncing ? '…' : '⇅ Sync'}</button>
+            </div>
+            <div className="m-acc-actions">
+              <button className="rd-btn" onClick={doSignOut}>Cerrar sesión</button>
+              <button className="rd-btn m-danger" onClick={doDeleteAccount}>Eliminar cuenta</button>
+            </div>
+          </>
+        ) : (
+          <div className="m-auth">
+            <p className="m-set-desc">Crea una cuenta gratis para guardar tu historial, capítulos leídos y series seguidas en la nube, y recuperarlos en cualquier dispositivo.</p>
+            <div className="m-auth-tabs">
+              <button className={`chip ${authMode === 'in' ? 'on' : ''}`} onClick={() => setAuthMode('in')}>Iniciar sesión</button>
+              <button className={`chip ${authMode === 'up' ? 'on' : ''}`} onClick={() => setAuthMode('up')}>Crear cuenta</button>
+            </div>
+            {authMode === 'up' && (
+              <input className="m-ch-filter" placeholder="Tu nombre" maxLength={24} value={authName} onChange={(e) => setAuthName(e.target.value)} />
+            )}
+            <input className="m-ch-filter" type="email" placeholder="Correo" autoCapitalize="none" autoComplete="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} />
+            <input className="m-ch-filter" type="password" placeholder="Contraseña (mínimo 8)" autoComplete={authMode === 'up' ? 'new-password' : 'current-password'} value={authPass} onChange={(e) => setAuthPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submitAuth()} />
+            <button className="btn primary m-auth-submit" disabled={authBusy} onClick={submitAuth}>
+              {authBusy ? 'Conectando…' : authMode === 'up' ? 'Crear cuenta' : 'Entrar'}
+            </button>
+          </div>
+        )}
+      </section>
 
       {/* Actividad reciente (historial) */}
       {(history.length > 0 || progress.length > 0) && (
@@ -216,6 +296,20 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
             <div className="m-set-desc">Evita que se apague la pantalla en el lector.</div>
           </div>
           <button className={`m-toggle ${settings.keepAwake ? 'on' : ''}`} onClick={() => patch({ keepAwake: !settings.keepAwake })}><span /></button>
+        </div>
+
+        <div className="m-set-row">
+          <div className="m-set-info">
+            <div className="m-set-name">Contenido +18</div>
+            <div className="m-set-desc">{account ? 'Incluye contenido adulto (MangaDex) en búsquedas y géneros.' : 'Requiere una cuenta con sesión iniciada.'}</div>
+          </div>
+          <button
+            className={`m-toggle ${settings.adultContent ? 'on' : ''} ${!account ? 'locked' : ''}`}
+            onClick={async () => {
+              if (!account) { toast('Crea una cuenta o inicia sesión para activar el contenido +18.', 'info'); return }
+              await patch({ adultContent: !settings.adultContent })
+            }}
+          ><span /></button>
         </div>
 
         <div className="m-set-row">

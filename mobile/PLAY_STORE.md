@@ -58,10 +58,19 @@ branch → `master` carpeta `/docs`; hazlo antes de rellenar la ficha en Play Co
 
 ## 4. Formularios obligatorios
 
-**Data Safety (Seguridad de los datos) — respuestas exactas:**
-- ¿Recopila o comparte datos de usuario? → **No**
-- ¿Los datos se cifran en tránsito? → aparece solo si declaras recolección; no aplica
-- ¿Permite solicitar eliminación de datos? → no aplica (no hay cuentas ni recolección)
+**Data Safety (Seguridad de los datos) — respuestas exactas (con cuentas opcionales):**
+- ¿Recopila datos de usuario? → **Sí** (solo si el usuario crea cuenta, que es opcional)
+  - Información personal → **Dirección de correo** y **Nombre**: para gestión de la cuenta; opcional; no se comparte.
+  - Actividad en la app → **Historial de lectura/acciones en la app**: para funcionalidad (sincronización); opcional; no se comparte.
+- ¿Comparte datos con terceros? → **No**
+- ¿Los datos se cifran en tránsito? → **Sí** (HTTPS)
+- ¿Permite solicitar la eliminación? → **Sí**: en la app (Perfil → Eliminar cuenta) y por correo.
+- ⚠️ Google exige además una **URL web de eliminación de cuenta**: crear página simple en docs/ explicando el borrado in-app + correo de contacto, y pegarla en el formulario.
+
+**Contenido +18:** la app tiene un filtro de contenido adulto desactivado por defecto
+y solo activable con cuenta. **OJO para Play**: la política de contenido sexual de
+Google es dura — considera dejar el toggle +18 SOLO en el APK de GitHub y
+compilar la versión de Play sin él si la revisión se pone difícil.
 
 **Clasificación de contenido (IARC):** responde honesto — la app da acceso a
 cómics que pueden incluir violencia y temas sugerentes → marca que la app

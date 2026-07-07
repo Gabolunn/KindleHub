@@ -1,10 +1,12 @@
 import { Preferences } from '@capacitor/preferences'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { ScreenOrientation } from '@capacitor/screen-orientation'
-import { getConnector, searchAll, popular, topRated, genreTags, byTag, norm } from './connectors.js'
+import { getConnector, searchAll, popular, topRated, genreTags, byTag, norm, setAdultContent, clearListCache } from './connectors.js'
 import { fetchImageDataUrl, getText } from './net.js'
 import * as dl from './downloads.js'
 import { exportBackup, importBackup, autoBackup } from './backup.js'
+import * as cloud from './cloud.js'
+import { mergeTrack } from './sync.js'
 
 // Implementa la MISMA interfaz que window.api del escritorio, para que los
 // componentes React (Inicio, Manga, Reader…) funcionen sin cambios. La red va
@@ -27,6 +29,40 @@ async function loadTrack() {
 }
 async function saveTrack() {
   try { await Preferences.set({ key: TRACK_KEY, value: JSON.stringify(trackCache) }) } catch { /* noop */ }
+  schedulePush()
+}
+
+// ---------- sincronización con la cuenta ----------
+let pushTimer = null
+function schedulePush() {
+  clearTimeout(pushTimer)
+  pushTimer = setTimeout(() => { flushSync().catch(() => {}) }, 4000)
+}
+async function flushSync() {
+  const user = await cloud.currentUser().catch(() => null)
+  if (!user || !trackCache) return
+  await cloud.pushState({ tracking: trackCache })
+}
+/** Tras iniciar sesión (o "Sincronizar ahora"): baja, fusiona, guarda y sube. */
+async function fullSync() {
+  const t = await loadTrack()
+  const remote = await cloud.pullState()
+  const merged = mergeTrack(t, remote?.data?.tracking || {})
+  trackCache = { ...t, ...merged }
+  try { await Preferences.set({ key: TRACK_KEY, value: JSON.stringify(trackCache) }) } catch { /* noop */ }
+  await cloud.pushState({ tracking: trackCache })
+  await applyAdultGate()
+}
+/** El +18 solo vale con sesión iniciada; sin sesión se apaga solo. */
+async function applyAdultGate() {
+  const s = await loadSettings()
+  const user = await cloud.currentUser().catch(() => null)
+  const on = !!(s.adultContent && user)
+  setAdultContent(on)
+  if (s.adultContent && !user) {
+    try { await Preferences.set({ key: SET_KEY, value: JSON.stringify({ ...s, adultContent: false }) }) } catch { /* noop */ }
+  }
+  clearListCache()
 }
 
 // ---------- persistencia de settings ----------
@@ -36,7 +72,8 @@ const SETTINGS_DEFAULTS = {
   lang: 'es',        // idioma preferido del contenido: 'es' | 'en'
   keepAwake: true,   // mantener la pantalla encendida en el lector
   userName: '',      // nombre local para el Perfil (solo en este dispositivo)
-  theme: 'tinta'     // 'tinta' | 'amoled' (negro puro)
+  theme: 'tinta',    // 'tinta' | 'amoled' (negro puro)
+  adultContent: false // +18: solo puede activarse con sesión iniciada
 }
 
 /** Orden de idiomas según la preferencia del usuario. */
@@ -62,9 +99,31 @@ const api = {
     set: async (patch) => {
       const cur = await loadSettings()
       const next = { ...cur, ...patch }
+      // Candado +18: exige sesión iniciada.
+      if (next.adultContent) {
+        const user = await cloud.currentUser().catch(() => null)
+        if (!user) next.adultContent = false
+      }
       await Preferences.set({ key: SET_KEY, value: JSON.stringify(next) })
+      if ('adultContent' in patch) { setAdultContent(next.adultContent); clearListCache() }
       return next
     }
+  },
+
+  account: {
+    current: () => cloud.currentUser().catch(() => null),
+    signUp: async (name, email, password) => { const u = await cloud.signUp(name, email, password); await fullSync(); return u },
+    signIn: async (email, password) => { const u = await cloud.signIn(email, password); await fullSync(); return u },
+    signOut: async () => {
+      clearTimeout(pushTimer)
+      await flushSync().catch(() => {})
+      await cloud.signOut()
+      await applyAdultGate()
+    },
+    syncNow: () => fullSync(),
+    // Borra los datos del usuario en la nube y cierra sesión (los datos locales quedan).
+    deleteAccount: async () => { await cloud.deleteAccountData(); await applyAdultGate() },
+    flush: () => flushSync().catch(() => {})
   },
 
   system: {
@@ -247,5 +306,8 @@ const api = {
   win: { minimize: noop, maximize: noop, close: noop },
   on: () => () => {}
 }
+
+// Al arrancar: aplica el candado +18 según sesión y ajustes guardados.
+applyAdultGate().catch(() => {})
 
 export default api

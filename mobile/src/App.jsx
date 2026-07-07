@@ -35,6 +35,14 @@ export default function App() {
     window.api.backup?.auto?.()
   }, [])
 
+  // Al pasar a segundo plano, sube los cambios pendientes a la nube.
+  useEffect(() => {
+    const sub = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) window.api.account?.flush?.()
+    })
+    return () => { sub.then((h) => h.remove()).catch(() => {}) }
+  }, [])
+
   // Snackbar global de deshacer (lo usan ficha/perfil vía window.__showUndo).
   useEffect(() => {
     window.__showUndo = (label, fn) => {
