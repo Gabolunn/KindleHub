@@ -24,6 +24,10 @@ export function AboutSections() {
           respectivos autores y editoriales. Si eres titular de derechos y quieres
           reportar un problema, escríbenos y lo atenderemos.
         </p>
+        <p className="m-credit">
+          Parte del catálogo y las estadísticas provienen de MangaDex. Créditos a
+          los grupos de scanlation, indicados en cada capítulo.
+        </p>
       </section>
 
       <section className="m-about-sec">

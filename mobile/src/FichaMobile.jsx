@@ -6,7 +6,8 @@ import Cover from '@renderer/components/Cover.jsx'
 const fmtCount = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)
 const isSpanish = (l) => l === 'es' || l === 'es-la'
 
-export default function FichaMobile({ manga, chapters: initialChapters, onRead, onClose }) {
+// lockedFrom (índice) llega sin sesión: desde ahí los capítulos van bloqueados.
+export default function FichaMobile({ manga, chapters: initialChapters, onRead, onClose, lockedFrom = null, onGoAccount }) {
   const { toast } = useApp()
   const [followed, setFollowed] = useState(false)
   const [readSet, setReadSet] = useState({})
@@ -156,6 +157,13 @@ export default function FichaMobile({ manga, chapters: initialChapters, onRead, 
         </div>
         {langNotice && <div className="m-lang-notice">{langNotice}</div>}
 
+        {lockedFrom != null && chapters.length > lockedFrom && (
+          <div className="m-lock-banner">
+            <span>🔒 Sin cuenta puedes leer los primeros {lockedFrom} capítulos de cada serie.</span>
+            <button className="rd-btn" onClick={onGoAccount}>Crear cuenta gratis</button>
+          </div>
+        )}
+
         <div className="m-ch-tools">
           <input
             className="m-ch-filter" type="search" inputMode="decimal"
@@ -172,13 +180,25 @@ export default function FichaMobile({ manga, chapters: initialChapters, onRead, 
           {!loadingLang && visible.map(({ ch, i }) => {
             const isRead = !!readSet[String(ch.chapter)]
             const dls = dlState[ch.id]
+            const locked = lockedFrom != null && i >= lockedFrom
+            if (locked) {
+              return (
+                <div key={ch.id} className="m-ch-row locked">
+                  <button className="m-ch-main" onClick={onGoAccount}>
+                    <span className="m-ch-num">Cap. {ch.chapter}</span>
+                    <span className="m-ch-pages">{ch.pages ? ch.pages + ' pág.' : ''}</span>
+                  </button>
+                  <button className="m-ch-go-btn" onClick={onGoAccount}><span className="m-ch-lock">🔒</span></button>
+                </div>
+              )
+            }
             return (
               <div key={ch.id} className={`m-ch-row ${isRead ? 'read' : ''}`}>
                 <button className="m-ch-main" onClick={() => onRead(chapters, i, 0)}>
                   <span className="m-ch-num">Cap. {ch.chapter}</span>
                   {isRead && <span className="ch-read-mark">✓</span>}
                   {langMode === 'auto' && ch.language && !isSpanish(ch.language) && <span className="m-ch-lang">{ch.language.toUpperCase().slice(0, 2)}</span>}
-                  <span className="m-ch-pages">{ch.pages ? ch.pages + ' pág.' : ''}</span>
+                  <span className="m-ch-pages">{[ch.pages ? ch.pages + ' pág.' : '', ch.group || ''].filter(Boolean).join(' · ')}</span>
                 </button>
                 <button
                   className={`m-ch-dl ${dls === 'ok' ? 'done' : ''}`}

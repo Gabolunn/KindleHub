@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { Browser } from '@capacitor/browser'
 import { useApp } from '@renderer/store.jsx'
 import Cover from '@renderer/components/Cover.jsx'
 import { AboutSections } from './AboutMobile.jsx'
+
+// Página del proyecto (descargas, novedades y enlaces de apoyo al desarrollo).
+const PROJECT_URL = 'https://gabolunn.github.io/Tinta-Manga/'
 
 const fmtBytes = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB'
 export function timeAgo(ts) {
@@ -17,7 +21,7 @@ export function applyTheme(theme) {
 }
 
 /** Pestaña Perfil: tu identidad local, actividad, descargas y ajustes. */
-export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
+export default function PerfilMobile({ onOpenManga, onVerHistorial, onVerLegal }) {
   const { toast } = useApp()
   const [settings, setSettings] = useState(null)
   const [editingName, setEditingName] = useState(false)
@@ -33,6 +37,8 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
   const [authName, setAuthName] = useState('')
   const [authEmail, setAuthEmail] = useState('')
   const [authPass, setAuthPass] = useState('')
+  const [authPass2, setAuthPass2] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
 
@@ -90,14 +96,18 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
   }
 
   async function submitAuth() {
-    if (!authEmail.trim() || !authPass) { toast('Escribe correo y contraseña.', 'info'); return }
+    const email = authEmail.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast('Escribe un correo válido.', 'info'); return }
+    if (authPass.length < 8) { toast('La contraseña debe tener al menos 8 caracteres.', 'info'); return }
+    if (authMode === 'up' && authPass !== authPass2) { toast('Las contraseñas no coinciden.', 'info'); return }
     setAuthBusy(true)
     try {
       const u = authMode === 'up'
-        ? await window.api.account.signUp(authName.trim() || settings.userName || 'Lector/a', authEmail.trim(), authPass)
-        : await window.api.account.signIn(authEmail.trim(), authPass)
+        ? await window.api.account.signUp(authName.trim() || settings.userName || 'Lector/a', email, authPass)
+        : await window.api.account.signIn(email, authPass)
       setAccount(u)
-      setAuthPass('')
+      window.__setAccount?.(u)
+      setAuthPass(''); setAuthPass2('')
       toast(authMode === 'up' ? 'Cuenta creada y datos sincronizados.' : 'Sesión iniciada y datos sincronizados.', 'success')
       load()
     } catch (err) {
@@ -115,14 +125,20 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
   async function doSignOut() {
     await window.api.account.signOut()
     setAccount(null)
+    window.__setAccount?.(null)
     toast('Sesión cerrada. Tus datos siguen guardados en este dispositivo.', 'info')
     load()
   }
 
   async function doDeleteAccount() {
     if (!window.confirm('¿Eliminar tu cuenta? Se borran tus datos guardados en la nube y se cierra la sesión. Los datos locales de este teléfono se conservan.')) return
-    try { await window.api.account.deleteAccount(); setAccount(null); toast('Datos de la nube eliminados.', 'success'); load() }
-    catch (err) { toast('Error: ' + err.message, 'error') }
+    try {
+      await window.api.account.deleteAccount()
+      setAccount(null)
+      window.__setAccount?.(null)
+      toast('Datos de la nube eliminados.', 'success')
+      load()
+    } catch (err) { toast('Error: ' + err.message, 'error') }
   }
 
   if (!settings) return <div className="page"><div className="loading">Cargando perfil…</div></div>
@@ -189,10 +205,17 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
               <input className="m-ch-filter" placeholder="Tu nombre" maxLength={24} value={authName} onChange={(e) => setAuthName(e.target.value)} />
             )}
             <input className="m-ch-filter" type="email" placeholder="Correo" autoCapitalize="none" autoComplete="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} />
-            <input className="m-ch-filter" type="password" placeholder="Contraseña (mínimo 8)" autoComplete={authMode === 'up' ? 'new-password' : 'current-password'} value={authPass} onChange={(e) => setAuthPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submitAuth()} />
+            <div className="m-pass-row">
+              <input className="m-ch-filter" type={showPass ? 'text' : 'password'} placeholder="Contraseña (mínimo 8)" autoComplete={authMode === 'up' ? 'new-password' : 'current-password'} value={authPass} onChange={(e) => setAuthPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && authMode === 'in' && submitAuth()} />
+              <button className="rd-btn" onClick={() => setShowPass((v) => !v)} title="Mostrar/ocultar">{showPass ? '🙈' : '👁'}</button>
+            </div>
+            {authMode === 'up' && (
+              <input className="m-ch-filter" type={showPass ? 'text' : 'password'} placeholder="Repite la contraseña" autoComplete="new-password" value={authPass2} onChange={(e) => setAuthPass2(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submitAuth()} />
+            )}
             <button className="btn primary m-auth-submit" disabled={authBusy} onClick={submitAuth}>
               {authBusy ? 'Conectando…' : authMode === 'up' ? 'Crear cuenta' : 'Entrar'}
             </button>
+            <p className="m-auth-legal">Al crear una cuenta aceptas los <button className="m-link" onClick={() => onVerLegal?.('terminos')}>términos</button> y la <button className="m-link" onClick={() => onVerLegal?.('privacidad')}>política de privacidad</button>.</p>
           </div>
         )}
       </section>
@@ -271,7 +294,7 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
         <div className="m-set-row">
           <div className="m-set-info">
             <div className="m-set-name">Ahorro de datos</div>
-            <div className="m-set-desc">Páginas más comprimidas (fuente MangaDex).</div>
+            <div className="m-set-desc">Páginas más comprimidas en la fuente principal.</div>
           </div>
           <button className={`m-toggle ${settings.dataSaver ? 'on' : ''}`} onClick={() => patch({ dataSaver: !settings.dataSaver })}><span /></button>
         </div>
@@ -301,7 +324,7 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
         <div className="m-set-row">
           <div className="m-set-info">
             <div className="m-set-name">Contenido +18</div>
-            <div className="m-set-desc">{account ? 'Incluye contenido adulto (MangaDex) en búsquedas y géneros.' : 'Requiere una cuenta con sesión iniciada.'}</div>
+            <div className="m-set-desc">{account ? 'Incluye contenido adulto en búsquedas y géneros. Solo para mayores de 18 años.' : 'Requiere una cuenta con sesión iniciada.'}</div>
           </div>
           <button
             className={`m-toggle ${settings.adultContent ? 'on' : ''} ${!account ? 'locked' : ''}`}
@@ -314,11 +337,11 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
 
         <div className="m-set-row">
           <div className="m-set-info">
-            <div className="m-set-name">Estado de MangaDex</div>
+            <div className="m-set-name">Estado de la fuente principal</div>
             <div className="m-set-desc">
               {mdx === null ? 'Comprobando…'
-                : mdx ? 'Conectado correctamente.'
-                : 'Sin conexión con MangaDex. Si tu internet funciona, tu operador puede estar bloqueándolo: activa «DNS privado» con dns.google en los Ajustes de Android (Red e Internet → DNS privado).'}
+                : mdx ? 'Conectada correctamente.'
+                : 'Sin conexión con la fuente principal. Si tu internet funciona, tu operador puede estar bloqueándola: activa «DNS privado» con dns.google en los Ajustes de Android (Red e Internet → DNS privado).'}
             </div>
           </div>
           <span className={`m-src-dot ${mdx === null ? '' : mdx ? 'ok' : 'bad'}`} />
@@ -337,6 +360,29 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
             } catch (err) { toast('Error: ' + err.message, 'error') }
           }}>↻</button>
         </div>
+      </section>
+
+      {/* Apoyo y legales */}
+      <section className="m-perfil-sec">
+        <h2>Más</h2>
+
+        <button className="m-set-row m-row-btn" onClick={() => Browser.open({ url: PROJECT_URL }).catch(() => {})}>
+          <div className="m-set-info">
+            <div className="m-set-name">❤ Apoyar el desarrollo</div>
+            <div className="m-set-desc">Tinta Manga es gratis y sin anuncios. En la página del proyecto encuentras cómo apoyar.</div>
+          </div>
+          <span className="m-ch-go">›</span>
+        </button>
+
+        <button className="m-set-row m-row-btn" onClick={() => onVerLegal?.('terminos')}>
+          <div className="m-set-info"><div className="m-set-name">Términos y condiciones</div></div>
+          <span className="m-ch-go">›</span>
+        </button>
+
+        <button className="m-set-row m-row-btn" onClick={() => onVerLegal?.('privacidad')}>
+          <div className="m-set-info"><div className="m-set-name">Política de privacidad</div></div>
+          <span className="m-ch-go">›</span>
+        </button>
       </section>
 
       <AboutSections />

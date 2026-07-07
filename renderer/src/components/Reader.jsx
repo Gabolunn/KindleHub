@@ -27,7 +27,8 @@ const FILTERS = { none: 'Sin filtro', calido: 'Cálido', gris: 'Grises', inverti
  * de capítulo, modo webtoon (tira vertical), zoom (Ctrl+rueda), y guarda progreso
  * y capítulos leídos. Recibe la lista de capítulos, el índice inicial y la página.
  */
-export default function Reader({ manga, chapters, startIndex, startPage = 0, onClose }) {
+// maxChapterIndex/onLocked (opcionales, móvil): límite de capítulos sin cuenta.
+export default function Reader({ manga, chapters, startIndex, startPage = 0, onClose, maxChapterIndex, onLocked }) {
   const prefs = loadPrefs()
   const sPrefs = loadSeriesPrefs(manga.title)
   const [chIdx, setChIdx] = useState(startIndex)
@@ -172,10 +173,11 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
   const goChapter = useCallback((dir) => {
     const ni = chIdx + dir
     if (ni < 0 || ni >= chapters.length) return false
+    if (maxChapterIndex != null && ni > maxChapterIndex) { onLocked?.(); return false }
     if (dir > 0 && ch) window.api.track.markRead(manga.title, ch.chapter) // avanzar = leído
     setChIdx(ni)
     return true
-  }, [chIdx, chapters.length, ch, manga.title])
+  }, [chIdx, chapters.length, ch, manga.title, maxChapterIndex, onLocked])
 
   const confirmTransition = useCallback(() => { setTransition(null); goChapter(1) }, [goChapter])
 

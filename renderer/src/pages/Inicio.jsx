@@ -13,10 +13,22 @@ export default function Inicio({ onOpenManga, onVerTodos }) {
   const [loadingPop, setLoadingPop] = useState(true)
   const [checking, setChecking] = useState(false)
 
+  const [saludo, setSaludo] = useState('')
+
   const load = useCallback(() => {
     window.api.track.progress().then(setProgress)
     window.api.track.follows().then(setFollows)
   }, [])
+
+  // Móvil: saludo personalizado según hora y nombre del perfil.
+  useEffect(() => {
+    if (typeof onVerTodos !== 'function') return
+    window.api.settings.get().then((s) => {
+      const h = new Date().getHours()
+      const momento = h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'
+      setSaludo(s.userName ? `${momento}, ${s.userName}` : `${momento} — tu manga te espera`)
+    }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load()
@@ -49,7 +61,7 @@ export default function Inicio({ onOpenManga, onVerTodos }) {
     <div className="page">
       <header className="page-head">
         <h1>Inicio</h1>
-        <p className="muted">Tu manga, al día</p>
+        <p className="muted">{compact && saludo ? saludo : 'Tu manga, al día'}</p>
       </header>
 
       {!hasAny && !loadingPop && (
@@ -129,7 +141,7 @@ export default function Inicio({ onOpenManga, onVerTodos }) {
         ) : popular.length === 0 ? (
           <div className="empty">
             {compact
-              ? 'No se pudieron cargar los populares. Si tu internet funciona, tu operador puede estar bloqueando la fuente: activa «DNS privado» (dns.google) en los Ajustes de Android. Más detalles en Perfil → Estado de MangaDex.'
+              ? 'No se pudieron cargar los populares. Si tu internet funciona, tu operador puede estar bloqueando la fuente: activa «DNS privado» (dns.google) en los Ajustes de Android. Más detalles en Perfil → Estado de la fuente.'
               : 'No se pudieron cargar los populares (revisa tu conexión).'}
           </div>
         ) : (

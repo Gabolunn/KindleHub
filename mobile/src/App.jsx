@@ -9,10 +9,14 @@ import FichaMobile from './FichaMobile.jsx'
 import ListaMobile from './ListaMobile.jsx'
 import PerfilMobile, { applyTheme } from './PerfilMobile.jsx'
 import HistorialMobile from './HistorialMobile.jsx'
+import LegalMobile from './LegalMobile.jsx'
 import { Disclaimer } from './AboutMobile.jsx'
 import { langsFor } from './api.js'
 
 const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+// Sin cuenta se pueden leer los primeros N capítulos de cada serie.
+const FREE_CHAPTERS = 2
 
 export default function App() {
   const { toast } = useApp()
@@ -22,17 +26,23 @@ export default function App() {
   const [reader, setReader] = useState(null)  // { manga, chapters, startIndex, startPage }
   const [lista, setLista] = useState(null)    // { title, items } — página "Ver todos"
   const [hist, setHist] = useState(false)     // página de historial completo
+  const [legal, setLegal] = useState(null)    // 'terminos' | 'privacidad' | null
   const [disclaimer, setDisclaimer] = useState(false)
+  const [account, setAccount] = useState(null)
   const [undo, setUndo] = useState(null)      // { label, fn } — snackbar Deshacer
   const undoTimer = useRef(null)
 
-  // Aviso de primer arranque, tema y copia de seguridad automática.
+  // Aviso de primer arranque, tema, cuenta y copia de seguridad automática.
   useEffect(() => {
     window.api.settings.get().then((s) => {
       if (!s.disclaimerAccepted) setDisclaimer(true)
       applyTheme(s.theme)
     }).catch(() => {})
+    window.api.account?.current().then(setAccount).catch(() => {})
     window.api.backup?.auto?.()
+    // El Perfil avisa aquí cuando el usuario inicia/cierra sesión.
+    window.__setAccount = setAccount
+    return () => { delete window.__setAccount }
   }, [])
 
   // Al pasar a segundo plano, sube los cambios pendientes a la nube.
@@ -60,11 +70,12 @@ export default function App() {
   // Botón atrás de Android: cierra lo más "encima" primero; en Inicio minimiza
   // la app (comportamiento estándar Android) en vez de matarla.
   const backRef = useRef({})
-  backRef.current = { reader, ficha, lista, hist, tab }
+  backRef.current = { reader, ficha, lista, hist, legal, tab }
   useEffect(() => {
     const sub = CapApp.addListener('backButton', () => {
       const s = backRef.current
       if (s.reader) setReader(null)
+      else if (s.legal) setLegal(null)
       else if (s.ficha) setFicha(null)
       else if (s.lista) setLista(null)
       else if (s.hist) setHist(false)
@@ -105,23 +116,34 @@ export default function App() {
       setFicha({ manga: used, chapters })
       if (resume) {
         const idx = chapters.findIndex((c) => String(c.chapter) === String(resume.chapterNum))
-        if (idx >= 0) setReader({ manga: used, chapters, startIndex: idx, startPage: resume.page || 0 })
+        if (idx >= 0) {
+          if (!account && idx >= FREE_CHAPTERS) {
+            toast(`Sin cuenta puedes leer los primeros ${FREE_CHAPTERS} capítulos de cada serie. Crea una gratis en Perfil.`, 'info', 6000)
+          } else {
+            setReader({ manga: used, chapters, startIndex: idx, startPage: resume.page || 0 })
+          }
+        }
       }
     } catch (err) {
       toast('Error cargando capítulos: ' + err.message, 'error')
     } finally {
       setLoadingFicha(false)
     }
-  }, [toast])
+  }, [toast, account]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openReader = (chapters, manga, startIndex, startPage = 0) => setReader({ manga, chapters, startIndex, startPage })
+  const lockToast = () => toast(`Sin cuenta puedes leer los primeros ${FREE_CHAPTERS} capítulos de cada serie. Crea una gratis en Perfil — tardas 10 segundos.`, 'info', 6000)
+
+  const openReader = (chapters, manga, startIndex, startPage = 0) => {
+    if (!account && startIndex >= FREE_CHAPTERS) { lockToast(); return }
+    setReader({ manga, chapters, startIndex, startPage })
+  }
 
   return (
     <div className="m-shell">
       <div className="m-body">
         {tab === 'inicio' && <Inicio onOpenManga={openManga} onVerTodos={(title, items) => setLista({ title, items })} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
-        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} onVerHistorial={() => setHist(true)} />}
+        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} onVerHistorial={() => setHist(true)} onVerLegal={(t) => setLegal(t)} />}
       </div>
 
       <nav className="m-tabs">
@@ -149,6 +171,8 @@ export default function App() {
         <FichaMobile
           manga={ficha.manga}
           chapters={ficha.chapters}
+          lockedFrom={account ? null : FREE_CHAPTERS}
+          onGoAccount={() => { setFicha(null); setReader(null); setTab('perfil') }}
           onRead={(chs, i, page) => openReader(chs, ficha.manga, i, page)}
           onClose={() => setFicha(null)}
         />
@@ -161,9 +185,12 @@ export default function App() {
           chapters={reader.chapters}
           startIndex={reader.startIndex}
           startPage={reader.startPage}
+          maxChapterIndex={account ? undefined : FREE_CHAPTERS - 1}
+          onLocked={() => { setReader(null); lockToast(); setTab('perfil') }}
           onClose={() => setReader(null)}
         />
       )}
+      {legal && <LegalMobile initial={legal} onClose={() => setLegal(null)} />}
       {undo && (
         <div className="m-undo">
           <span>{undo.label}</span>
