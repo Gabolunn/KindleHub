@@ -740,6 +740,39 @@ code { background: var(--paper-2); padding: 1px 6px; border-radius: 2px; font-si
 .rd-retry { cursor: pointer; text-align: center; line-height: 2; }
 .rd-retry small { color: var(--primary); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
 .rd-retry:hover, .rd-retry:active { color: var(--text2); }
+
+/* Brillo propio (overlay) y filtros nocturnos */
+.rd-dim { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: 9; }
+.rd-root.filt-calido .rd-stage img, .rd-root.filt-calido .rd-strip img { filter: sepia(.28) saturate(.85) brightness(.97); }
+.rd-root.filt-gris .rd-stage img, .rd-root.filt-gris .rd-strip img { filter: grayscale(1); }
+.rd-root.filt-invertido .rd-stage img, .rd-root.filt-invertido .rd-strip img { filter: invert(1) hue-rotate(180deg); }
+
+/* Panel ◐ del lector (brillo / filtro / giro) */
+.rd-panel {
+  position: absolute; top: 52px; right: 10px; z-index: 30;
+  background: var(--sidebar); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  max-width: min(92vw, 360px); box-shadow: 0 10px 34px rgba(0,0,0,.55);
+}
+.rd-panel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rd-panel-row .rd-slider { min-width: 160px; }
+.rd-panel-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted2); min-width: 42px; }
+.rd-chip {
+  padding: 6px 11px; background: transparent; border: 1px solid var(--bd3); border-radius: 999px;
+  color: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: .04em; cursor: pointer;
+}
+.rd-chip.on { color: var(--on-primary, #fff); background: var(--primary); border-color: var(--primary-deep, var(--primary)); }
+
+/* Transición entre capítulos */
+.rd-gap { color: var(--primary); font-size: 13px; max-width: 420px; text-align: center; }
+
+/* Ayuda de zonas de toque (solo primera apertura) */
+.rd-help { position: absolute; inset: 0; z-index: 40; background: rgba(10,7,4,.78); display: flex; cursor: pointer; }
+.rd-help-zone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-right: 1px dashed var(--bd3); }
+.rd-help-zone:last-child { border-right: none; }
+.rd-help-zone span { font-size: 30px; color: var(--text2); }
+.rd-help-zone small { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; text-align: center; padding: 0 8px; }
+.rd-help-cta { position: absolute; bottom: 92px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 10px; color: var(--primary); text-transform: uppercase; letter-spacing: .12em; padding: 0 20px; }
 .rd-end { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--muted); font-family: var(--serif); font-size: 15px; }
 .rd-end-mark { font-size: 48px; color: var(--primary); opacity: .7; }
 .rd-cta { margin-top: 6px; height: 40px; padding: 0 24px; background: var(--primary); border: 1px solid var(--primary-deep); color: var(--on-primary); border-radius: 2px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; box-shadow: var(--press); }

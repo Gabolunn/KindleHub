@@ -2,9 +2,25 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 const PREFS_KEY = 'kh-reader'
+const SERIES_PREFS_KEY = 'kh-reader-series'
+const normT = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 function loadPrefs() {
   try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') } catch { return {} }
 }
+// Preferencias por serie (modo/dirección/ajuste): cada manga recuerda su lector.
+function loadSeriesPrefs(title) {
+  try { return JSON.parse(localStorage.getItem(SERIES_PREFS_KEY) || '{}')[normT(title)] || null } catch { return null }
+}
+function saveSeriesPrefs(title, patch) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SERIES_PREFS_KEY) || '{}')
+    all[normT(title)] = { ...all[normT(title)], ...patch }
+    const keys = Object.keys(all)
+    if (keys.length > 300) delete all[keys[0]]
+    localStorage.setItem(SERIES_PREFS_KEY, JSON.stringify(all))
+  } catch { /* noop */ }
+}
+const FILTERS = { none: 'Sin filtro', calido: 'Cálido', gris: 'Grises', invertido: 'Invertido' }
 
 /**
  * Lector de manga en streaming (sin descargar). Páginas con flechas/clic, salto
@@ -13,23 +29,37 @@ function loadPrefs() {
  */
 export default function Reader({ manga, chapters, startIndex, startPage = 0, onClose }) {
   const prefs = loadPrefs()
+  const sPrefs = loadSeriesPrefs(manga.title)
   const [chIdx, setChIdx] = useState(startIndex)
   const [count, setCount] = useState(0)
   const [pageIdx, setPageIdx] = useState(0)
   const [imgs, setImgs] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [rtl, setRtl] = useState(!!prefs.rtl)
-  const [mode, setMode] = useState(prefs.mode || 'single') // 'single' | 'double' | 'webtoon'
-  const [fit, setFit] = useState(prefs.fit || 'height')
+  const [rtl, setRtl] = useState(sPrefs?.rtl ?? !!prefs.rtl)
+  const [mode, setMode] = useState(sPrefs?.mode || prefs.mode || 'single') // 'single' | 'double' | 'webtoon'
+  const [fit, setFit] = useState(sPrefs?.fit || prefs.fit || 'height')
   const [zoom, setZoom] = useState(1)
   const [atEnd, setAtEnd] = useState(false)
   const [webtoonUpto, setWebtoonUpto] = useState(6) // páginas renderizadas en webtoon
+  const [bright, setBright] = useState(prefs.bright ?? 1)      // brillo propio (overlay)
+  const [filter, setFilter] = useState(prefs.filter || 'none') // filtro nocturno
+  const [orient, setOrient] = useState(prefs.orient || 'auto') // bloqueo de orientación
+  const [panel, setPanel] = useState(false)                    // panel ◐ (brillo/filtros/orientación)
+  const [transition, setTransition] = useState(null)           // { from, to } entre capítulos
+  const [help, setHelp] = useState(() => { try { return !localStorage.getItem('kh-reader-help') } catch { return false } })
   const reqId = useRef(0)
   const requested = useRef(new Set())
   const firstLoad = useRef(true)
+  const autoDetected = useRef(false)
+  const hasSeriesMode = useRef(!!sPrefs?.mode)
   const stageRef = useRef(null)
   const rootRef = useRef(null)
+
+  function dismissHelp() {
+    setHelp(false)
+    try { localStorage.setItem('kh-reader-help', '1') } catch { /* noop */ }
+  }
 
   // Foco en el lector al abrir, para que las teclas (Esc, flechas) funcionen
   // aunque se haya abierto con un clic fuera de él (p. ej. desde Inicio).
@@ -50,15 +80,34 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
   const step = two ? 2 : 1
 
   useEffect(() => {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ rtl, mode, fit })) } catch { /* noop */ }
-  }, [rtl, mode, fit])
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ rtl, mode, fit, bright, filter, orient })) } catch { /* noop */ }
+    saveSeriesPrefs(manga.title, { rtl, mode, fit })
+  }, [rtl, mode, fit, bright, filter, orient]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Bloqueo de orientación (solo móvil; en escritorio no existe y no hace nada).
+  useEffect(() => {
+    window.api.reader?.lockOrientation?.(orient)
+    return () => { window.api.reader?.lockOrientation?.('auto') }
+  }, [orient])
+
+  // Auto-webtoon: si la serie no tiene preferencia guardada y la primera página
+  // es una tira muy alta, cambia solo a modo webtoon.
+  useEffect(() => {
+    if (hasSeriesMode.current || autoDetected.current) return
+    const d = imgs[0]
+    if (!d) return
+    autoDetected.current = true
+    const im = new Image()
+    im.onload = () => { if (im.height / Math.max(1, im.width) > 2.5) setMode('webtoon') }
+    im.src = d
+  }, [imgs])
 
   // Carga la lista de páginas del capítulo actual.
   useEffect(() => {
     if (!ch) return
     const myReq = ++reqId.current
     requested.current = new Set()
-    setLoading(true); setError(''); setImgs({}); setAtEnd(false); setCount(0); setWebtoonUpto(6)
+    setLoading(true); setError(''); setImgs({}); setAtEnd(false); setCount(0); setWebtoonUpto(6); setTransition(null)
     window.api.manga.pages({ chapterId: ch.id, source: ch.source })
       .then(({ count }) => {
         if (myReq !== reqId.current) return
@@ -128,23 +177,30 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
     return true
   }, [chIdx, chapters.length, ch, manga.title])
 
+  const confirmTransition = useCallback(() => { setTransition(null); goChapter(1) }, [goChapter])
+
   const next = useCallback(() => {
     setAtEnd(false)
+    if (transition) { confirmTransition(); return }
     const ni = pageIdx + step
     if (ni >= count) {
-      if (chIdx + 1 < chapters.length) goChapter(1)
-      else setAtEnd(true)
+      if (chIdx + 1 < chapters.length) {
+        // Pantalla de transición entre capítulos (en webtoon el salto es directo).
+        if (webtoon) goChapter(1)
+        else setTransition({ from: chapters[chIdx], to: chapters[chIdx + 1] })
+      } else setAtEnd(true)
       return
     }
     setPageIdx(ni)
-  }, [pageIdx, step, count, chIdx, chapters.length, goChapter])
+  }, [pageIdx, step, count, chIdx, chapters, goChapter, transition, confirmTransition, webtoon])
 
   const prev = useCallback(() => {
     setAtEnd(false)
+    if (transition) { setTransition(null); return }
     const ni = pageIdx - step
     if (ni < 0) { if (chIdx > 0) setChIdx(chIdx - 1); return }
     setPageIdx(two && ni % 2 ? ni - 1 : ni)
-  }, [pageIdx, step, two, chIdx])
+  }, [pageIdx, step, two, chIdx, transition])
 
   // Teclado: un solo listener, funciones actuales vía ref.
   const kb = useRef({})
@@ -207,7 +263,7 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
     return <img src={d} alt={`Página ${i + 1}`} />
   }
 
-  const rootCls = `rd-root ${webtoon ? 'webtoon' : 'fit-' + fit} ${two ? 'two' : ''}`
+  const rootCls = `rd-root ${webtoon ? 'webtoon' : 'fit-' + fit} ${two ? 'two' : ''} ${filter !== 'none' ? 'filt-' + filter : ''}`
 
   return createPortal((
     <div className={rootCls} style={{ '--rd-zoom': zoom }} ref={rootRef} tabIndex={-1}>
@@ -222,13 +278,67 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
         )}
         <button className="rd-btn" onClick={cycleMode} title="Modo de vista">{modeLabel}</button>
         {!webtoon && <button className="rd-btn" onClick={cycleFit} title="Ajuste">{fit === 'height' ? 'Alto' : fit === 'width' ? 'Ancho' : 'Real'}</button>}
+        <button className={`rd-btn ${panel || bright < 1 || filter !== 'none' ? 'on' : ''}`} onClick={() => setPanel((v) => !v)} title="Brillo, filtros y giro">◐</button>
         {zoom !== 1 && <button className="rd-btn on" onClick={() => setZoom(1)} title="Restablecer zoom">{Math.round(zoom * 100)}%</button>}
       </div>
+
+      {bright < 1 && <div className="rd-dim" style={{ opacity: Math.min(.7, 1 - bright) }} />}
+
+      {panel && (
+        <div className="rd-panel">
+          <div className="rd-panel-row">
+            <span className="rd-panel-lbl">Brillo</span>
+            <input
+              type="range" className="rd-slider" min="0.3" max="1" step="0.05"
+              value={bright} onChange={(e) => setBright(parseFloat(e.target.value))}
+            />
+          </div>
+          <div className="rd-panel-row">
+            <span className="rd-panel-lbl">Filtro</span>
+            {Object.entries(FILTERS).map(([k, name]) => (
+              <button key={k} className={`rd-chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{name}</button>
+            ))}
+          </div>
+          {window.api.reader?.lockOrientation && (
+            <div className="rd-panel-row">
+              <span className="rd-panel-lbl">Giro</span>
+              <button className={`rd-chip ${orient === 'auto' ? 'on' : ''}`} onClick={() => setOrient('auto')}>Libre</button>
+              <button className={`rd-chip ${orient === 'portrait' ? 'on' : ''}`} onClick={() => setOrient('portrait')}>Vertical</button>
+              <button className={`rd-chip ${orient === 'landscape' ? 'on' : ''}`} onClick={() => setOrient('landscape')}>Horizontal</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {help && !loading && (
+        <div className="rd-help" onClick={dismissHelp}>
+          <div className="rd-help-zone"><span>◀</span><small>Página anterior</small></div>
+          <div className="rd-help-zone"><span>◉</span><small>Doble toque: zoom</small></div>
+          <div className="rd-help-zone"><span>▶</span><small>Página siguiente</small></div>
+          <div className="rd-help-cta">La dirección se invierte en modo manga (→) · Toca para empezar</div>
+        </div>
+      )}
 
       {loading ? (
         <div className="rd-stage"><div className="rd-loading">Cargando capítulo…</div></div>
       ) : error ? (
         <div className="rd-stage"><div className="rd-loading rd-err">{error}</div></div>
+      ) : transition ? (
+        <div className="rd-stage">
+          <div className="rd-end">
+            <div className="rd-end-mark">章</div>
+            <div>Fin del capítulo {transition.from?.chapter}</div>
+            {(() => {
+              const a = parseFloat(transition.from?.chapter)
+              const b = parseFloat(transition.to?.chapter)
+              return isFinite(a) && isFinite(b) && b - a > 1.5
+                ? <div className="rd-gap">⚠ Ojo: hay un salto del cap. {transition.from?.chapter} al {transition.to?.chapter}</div>
+                : null
+            })()}
+            <button className="rd-cta" onClick={confirmTransition}>▶ Continuar · Cap. {transition.to?.chapter}</button>
+            <button className="rd-btn" onClick={() => setTransition(null)}>Volver al capítulo</button>
+          </div>
+        </div>
       ) : atEnd ? (
         <div className="rd-stage">
           <div className="rd-end">

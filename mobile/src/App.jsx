@@ -7,7 +7,8 @@ import Toaster from '@renderer/components/Toaster.jsx'
 import BuscarMobile from './BuscarMobile.jsx'
 import FichaMobile from './FichaMobile.jsx'
 import ListaMobile from './ListaMobile.jsx'
-import PerfilMobile from './PerfilMobile.jsx'
+import PerfilMobile, { applyTheme } from './PerfilMobile.jsx'
+import HistorialMobile from './HistorialMobile.jsx'
 import { Disclaimer } from './AboutMobile.jsx'
 import { langsFor } from './api.js'
 
@@ -20,11 +21,28 @@ export default function App() {
   const [loadingFicha, setLoadingFicha] = useState(false)
   const [reader, setReader] = useState(null)  // { manga, chapters, startIndex, startPage }
   const [lista, setLista] = useState(null)    // { title, items } — página "Ver todos"
+  const [hist, setHist] = useState(false)     // página de historial completo
   const [disclaimer, setDisclaimer] = useState(false)
+  const [undo, setUndo] = useState(null)      // { label, fn } — snackbar Deshacer
+  const undoTimer = useRef(null)
 
-  // Aviso de primer arranque (una vez, persistido en settings).
+  // Aviso de primer arranque, tema y copia de seguridad automática.
   useEffect(() => {
-    window.api.settings.get().then((s) => { if (!s.disclaimerAccepted) setDisclaimer(true) }).catch(() => {})
+    window.api.settings.get().then((s) => {
+      if (!s.disclaimerAccepted) setDisclaimer(true)
+      applyTheme(s.theme)
+    }).catch(() => {})
+    window.api.backup?.auto?.()
+  }, [])
+
+  // Snackbar global de deshacer (lo usan ficha/perfil vía window.__showUndo).
+  useEffect(() => {
+    window.__showUndo = (label, fn) => {
+      clearTimeout(undoTimer.current)
+      setUndo({ label, fn })
+      undoTimer.current = setTimeout(() => setUndo(null), 5000)
+    }
+    return () => { clearTimeout(undoTimer.current); delete window.__showUndo }
   }, [])
   const acceptDisclaimer = () => {
     setDisclaimer(false)
@@ -34,13 +52,14 @@ export default function App() {
   // Botón atrás de Android: cierra lo más "encima" primero; en Inicio minimiza
   // la app (comportamiento estándar Android) en vez de matarla.
   const backRef = useRef({})
-  backRef.current = { reader, ficha, lista, tab }
+  backRef.current = { reader, ficha, lista, hist, tab }
   useEffect(() => {
     const sub = CapApp.addListener('backButton', () => {
       const s = backRef.current
       if (s.reader) setReader(null)
       else if (s.ficha) setFicha(null)
       else if (s.lista) setLista(null)
+      else if (s.hist) setHist(false)
       else if (s.tab !== 'inicio') setTab('inicio')
       else CapApp.minimizeApp().catch(() => {})
     })
@@ -94,7 +113,7 @@ export default function App() {
       <div className="m-body">
         {tab === 'inicio' && <Inicio onOpenManga={openManga} onVerTodos={(title, items) => setLista({ title, items })} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
-        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} />}
+        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} onVerHistorial={() => setHist(true)} />}
       </div>
 
       <nav className="m-tabs">
@@ -117,6 +136,7 @@ export default function App() {
           onClose={() => setLista(null)}
         />
       )}
+      {hist && <HistorialMobile onOpenManga={openManga} onClose={() => setHist(false)} />}
       {ficha && (
         <FichaMobile
           manga={ficha.manga}
@@ -135,6 +155,17 @@ export default function App() {
           startPage={reader.startPage}
           onClose={() => setReader(null)}
         />
+      )}
+      {undo && (
+        <div className="m-undo">
+          <span>{undo.label}</span>
+          <button onClick={async () => {
+            clearTimeout(undoTimer.current)
+            const fn = undo.fn
+            setUndo(null)
+            try { await fn() } catch { /* mejor esfuerzo */ }
+          }}>Deshacer</button>
+        </div>
       )}
       {disclaimer && <Disclaimer onAccept={acceptDisclaimer} />}
       <Toaster />

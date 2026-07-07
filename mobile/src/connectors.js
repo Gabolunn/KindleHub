@@ -66,14 +66,24 @@ const mangadex = {
       if (offset >= (data.total || 0) || batch.length === 0) break
     }
     const rank = (l) => { const i = languages.indexOf(l); return i === -1 ? 999 : i }
-    const byNum = new Map()
+    // Dedupe de scanlators: mismo número + mismo idioma → gana el grupo que más
+    // capítulos aporta a la serie (consistencia de traducción de principio a fin).
+    const entries = []
+    const groupCount = new Map()
     for (const c of all) {
       const a = c.attributes || {}
       if (!a.pages) continue
-      const num = a.chapter || '0'
-      const entry = { id: c.id, chapter: num, title: a.title || '', language: a.translatedLanguage || '', pages: a.pages || 0, source: 'mangadex' }
-      const ex = byNum.get(num)
-      if (!ex || rank(entry.language) < rank(ex.language)) byNum.set(num, entry)
+      const grp = (c.relationships || []).find((r) => r.type === 'scanlation_group')?.attributes?.name || ''
+      entries.push({ id: c.id, chapter: a.chapter || '0', title: a.title || '', language: a.translatedLanguage || '', pages: a.pages || 0, group: grp, source: 'mangadex' })
+      groupCount.set(grp, (groupCount.get(grp) || 0) + 1)
+    }
+    const byNum = new Map()
+    for (const entry of entries) {
+      const ex = byNum.get(entry.chapter)
+      const better = !ex
+        || rank(entry.language) < rank(ex.language)
+        || (rank(entry.language) === rank(ex.language) && (groupCount.get(entry.group) || 0) > (groupCount.get(ex.group) || 0))
+      if (better) byNum.set(entry.chapter, entry)
     }
     return [...byNum.values()].sort((x, y) => parseFloat(x.chapter || 0) - parseFloat(y.chapter || 0))
   },

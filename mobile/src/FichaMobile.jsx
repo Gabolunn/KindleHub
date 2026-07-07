@@ -17,6 +17,7 @@ export default function FichaMobile({ manga, chapters: initialChapters, onRead, 
   const [chapters, setChapters] = useState(initialChapters)
   const [loadingLang, setLoadingLang] = useState(false)
   const [dlState, setDlState] = useState({})    // chapterId -> 'ok' | número de progreso 0-100
+  const [menuCh, setMenuCh] = useState(null)    // capítulo del menú ⋯
 
   useEffect(() => {
     window.api.track.isFollowed(manga.title).then(setFollowed)
@@ -59,12 +60,36 @@ export default function FichaMobile({ manga, chapters: initialChapters, onRead, 
   if (q) visible = visible.filter(({ ch }) => String(ch.chapter).toLowerCase().includes(q) || (ch.title || '').toLowerCase().includes(q))
   if (newestFirst) visible = [...visible].reverse()
 
+  // Marca un capítulo y todos los anteriores como leídos (con Deshacer).
+  async function markUpTo(ch) {
+    const nums = chapters.filter((c) => parseFloat(c.chapter || 0) <= parseFloat(ch.chapter || 0)).map((c) => c.chapter)
+    const prev = await window.api.track.markReadMany(manga.title, nums)
+    setReadSet(await window.api.track.readSet(manga.title))
+    setMenuCh(null)
+    window.__showUndo?.(`${nums.length} capítulos marcados como leídos`, async () => {
+      await window.api.track.restoreRead(manga.title, prev)
+      setReadSet(await window.api.track.readSet(manga.title))
+    })
+  }
+
+  async function toggleRead(ch) {
+    const isRead = !!readSet[String(ch.chapter)]
+    if (isRead) await window.api.track.markUnread(manga.title, ch.chapter)
+    else await window.api.track.markRead(manga.title, ch.chapter)
+    setReadSet(await window.api.track.readSet(manga.title))
+    setMenuCh(null)
+  }
+
   async function toggleFollow() {
     try {
       if (followed) {
+        const maxNum = chapters.reduce((mx, c) => Math.max(mx, parseFloat(c.chapter) || 0), 0)
         await window.api.track.unfollow(manga.title)
         setFollowed(false)
-        toast('Dejaste de seguir.', 'info')
+        window.__showUndo?.('Dejaste de seguir esta serie', async () => {
+          await window.api.track.follow({ title: manga.title, id: manga.id, source: manga.source, coverUrl: manga.coverUrl }, maxNum)
+          setFollowed(true)
+        })
       } else {
         const maxNum = chapters.reduce((mx, c) => Math.max(mx, parseFloat(c.chapter) || 0), 0)
         await window.api.track.follow({ title: manga.title, id: manga.id, source: manga.source, coverUrl: manga.coverUrl }, maxNum)
@@ -162,12 +187,26 @@ export default function FichaMobile({ manga, chapters: initialChapters, onRead, 
                 >
                   {dls === 'ok' ? '✓' : typeof dls === 'number' ? dls + '%' : '⬇'}
                 </button>
+                <button className="m-ch-more" onClick={() => setMenuCh(ch)} title="Más opciones">⋯</button>
                 <button className="m-ch-go-btn" onClick={() => onRead(chapters, i, 0)}><span className="m-ch-go">›</span></button>
               </div>
             )
           })}
         </div>
       </div>
+
+      {menuCh && (
+        <div className="m-sheet-back" onClick={() => setMenuCh(null)}>
+          <div className="m-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="m-sheet-title">Capítulo {menuCh.chapter}</div>
+            <button className="m-sheet-btn" onClick={() => markUpTo(menuCh)}>✓ Marcar este y anteriores como leídos</button>
+            <button className="m-sheet-btn" onClick={() => toggleRead(menuCh)}>
+              {readSet[String(menuCh.chapter)] ? '◻ Marcar como no leído' : '✓ Marcar como leído'}
+            </button>
+            <button className="m-sheet-btn cancel" onClick={() => setMenuCh(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
     </div>
   ), document.body)
 }

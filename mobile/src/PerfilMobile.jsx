@@ -4,7 +4,7 @@ import Cover from '@renderer/components/Cover.jsx'
 import { AboutSections } from './AboutMobile.jsx'
 
 const fmtBytes = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' kB'
-function timeAgo(ts) {
+export function timeAgo(ts) {
   const s = Math.max(0, (Date.now() - ts) / 1000)
   if (s < 3600) return `hace ${Math.max(1, Math.floor(s / 60))} min`
   if (s < 86400) return `hace ${Math.floor(s / 3600)} h`
@@ -12,8 +12,12 @@ function timeAgo(ts) {
   return d === 1 ? 'ayer' : `hace ${d} días`
 }
 
+export function applyTheme(theme) {
+  document.documentElement.classList.toggle('amoled', theme === 'amoled')
+}
+
 /** Pestaña Perfil: tu identidad local, actividad, descargas y ajustes. */
-export default function PerfilMobile({ onOpenManga }) {
+export default function PerfilMobile({ onOpenManga, onVerHistorial }) {
   const { toast } = useApp()
   const [settings, setSettings] = useState(null)
   const [editingName, setEditingName] = useState(false)
@@ -22,11 +26,13 @@ export default function PerfilMobile({ onOpenManga }) {
   const [progress, setProgress] = useState([])
   const [readCount, setReadCount] = useState(0)
   const [downloads, setDownloads] = useState([])
+  const [history, setHistory] = useState([])
   const [mdx, setMdx] = useState(null) // null=probando, true/false
 
   const load = useCallback(() => {
     window.api.settings.get().then(setSettings)
     window.api.track.follows().then(setFollows)
+    window.api.track.history?.().then(setHistory).catch(() => {})
     window.api.track.progress().then((p) => {
       setProgress(p)
       // capítulos leídos: suma de todos los readSet
@@ -42,6 +48,27 @@ export default function PerfilMobile({ onOpenManga }) {
   async function patch(p) {
     const next = await window.api.settings.set(p)
     setSettings(next)
+    if ('theme' in p) applyTheme(next.theme)
+  }
+
+  async function doExport() {
+    try { await window.api.backup.export() }
+    catch (err) { toast('No se pudo exportar: ' + err.message, 'error') }
+  }
+
+  function doImport(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = async () => {
+      try {
+        const at = await window.api.backup.import(String(reader.result))
+        toast(`Copia restaurada${at ? ' (' + new Date(at).toLocaleDateString() + ')' : ''}. Reiniciando…`, 'success')
+        setTimeout(() => window.location.reload(), 1200)
+      } catch (err) { toast('No se pudo restaurar: ' + err.message, 'error') }
+    }
+    reader.readAsText(file)
   }
 
   async function saveName() {
@@ -90,16 +117,19 @@ export default function PerfilMobile({ onOpenManga }) {
         <div className="m-pstat"><div className="v accent">{readCount}</div><div className="l">Caps. leídos</div></div>
       </div>
 
-      {/* Actividad reciente */}
-      {progress.length > 0 && (
+      {/* Actividad reciente (historial) */}
+      {(history.length > 0 || progress.length > 0) && (
         <section className="m-perfil-sec">
-          <h2>Actividad reciente</h2>
-          {progress.slice(0, 8).map((p) => (
-            <button key={p.key} className="m-hist-row" onClick={() => onOpenManga({ id: p.mangaId, title: p.title, source: p.source, coverUrl: p.coverUrl }, { chapterNum: p.chapterNum, page: p.page })}>
+          <h2>
+            Actividad reciente
+            {history.length > 5 && <button className="btn small m-sec-btn" onClick={onVerHistorial}>Ver todo ›</button>}
+          </h2>
+          {(history.length ? history.slice(0, 5) : progress.slice(0, 5)).map((p) => (
+            <button key={p.key + '-' + p.chapterNum} className="m-hist-row" onClick={() => onOpenManga({ id: p.mangaId, title: p.title, source: p.source, coverUrl: p.coverUrl }, { chapterNum: p.chapterNum, page: p.page })}>
               <div className="m-hist-cover"><Cover url={p.coverUrl} alt={p.title} /></div>
               <div className="m-hist-info">
                 <div className="m-hist-title">{p.title}</div>
-                <div className="m-hist-sub">Cap. {p.chapterNum} · pág. {(p.page || 0) + 1} · {timeAgo(p.updatedAt)}</div>
+                <div className="m-hist-sub">Cap. {p.chapterNum} · pág. {(p.page || 0) + 1} · {timeAgo(p.at || p.updatedAt)}</div>
               </div>
               <span className="m-ch-go">▶</span>
             </button>
@@ -149,10 +179,35 @@ export default function PerfilMobile({ onOpenManga }) {
 
         <div className="m-set-row">
           <div className="m-set-info">
+            <div className="m-set-name">Tema</div>
+            <div className="m-set-desc">Negro AMOLED ahorra batería en pantallas OLED.</div>
+          </div>
+          <div className="m-set-ctrl">
+            <button className={`chip ${settings.theme !== 'amoled' ? 'on' : ''}`} onClick={() => patch({ theme: 'tinta' })}>Tinta</button>
+            <button className={`chip ${settings.theme === 'amoled' ? 'on' : ''}`} onClick={() => patch({ theme: 'amoled' })}>AMOLED</button>
+          </div>
+        </div>
+
+        <div className="m-set-row">
+          <div className="m-set-info">
             <div className="m-set-name">Ahorro de datos</div>
             <div className="m-set-desc">Páginas más comprimidas (fuente MangaDex).</div>
           </div>
           <button className={`m-toggle ${settings.dataSaver ? 'on' : ''}`} onClick={() => patch({ dataSaver: !settings.dataSaver })}><span /></button>
+        </div>
+
+        <div className="m-set-row">
+          <div className="m-set-info">
+            <div className="m-set-name">Copia de seguridad</div>
+            <div className="m-set-desc">Exporta tus series, progreso y ajustes a un archivo (Drive, correo…) y restáuralo en cualquier dispositivo. Las descargas no se incluyen.</div>
+          </div>
+          <div className="m-set-ctrl">
+            <button className="rd-btn" onClick={doExport}>Exportar</button>
+            <label className="rd-btn m-import-btn">
+              Importar
+              <input type="file" accept="application/json,.json" onChange={doImport} hidden />
+            </label>
+          </div>
         </div>
 
         <div className="m-set-row">

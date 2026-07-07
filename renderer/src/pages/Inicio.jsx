@@ -62,8 +62,23 @@ export default function Inicio({ onOpenManga, onVerTodos }) {
       {progress.length > 0 && (
         <section className="home-sec">
           <div className="home-sec-head"><h2>Seguir leyendo</h2></div>
+          {compact && (() => {
+            const p = progress[0]
+            const pct = p.pages ? Math.round(((p.page + 1) / p.pages) * 100) : 0
+            return (
+              <button className="m-hero" onClick={() => onOpenManga(asManga(p), { chapterNum: p.chapterNum, page: p.page })}>
+                <div className="m-hero-cover"><Cover url={p.coverUrl} alt={p.title} /></div>
+                <div className="m-hero-info">
+                  <div className="m-hero-title">{p.title}</div>
+                  <div className="m-hero-sub">Cap. {p.chapterNum} · pág. {p.page + 1}/{p.pages || '?'}</div>
+                  <div className="cont-bar"><div style={{ width: pct + '%' }} /></div>
+                  <span className="m-hero-cta">▶ Continuar</span>
+                </div>
+              </button>
+            )
+          })()}
           <div className="cont-row">
-            {progress.map((p) => {
+            {(compact ? progress.slice(1) : progress).map((p) => {
               const pct = p.pages ? Math.round(((p.page + 1) / p.pages) * 100) : 0
               return (
                 <button key={p.key} className="cont-card" onClick={() => onOpenManga(asManga(p), { chapterNum: p.chapterNum, page: p.page })}>

@@ -1,8 +1,10 @@
 import { Preferences } from '@capacitor/preferences'
 import { KeepAwake } from '@capacitor-community/keep-awake'
+import { ScreenOrientation } from '@capacitor/screen-orientation'
 import { getConnector, searchAll, popular, topRated, genreTags, byTag, norm } from './connectors.js'
 import { fetchImageDataUrl, getText } from './net.js'
 import * as dl from './downloads.js'
+import { exportBackup, importBackup, autoBackup } from './backup.js'
 
 // Implementa la MISMA interfaz que window.api del escritorio, para que los
 // componentes React (Inicio, Manga, Reader…) funcionen sin cambios. La red va
@@ -20,6 +22,7 @@ async function loadTrack() {
   trackCache.follows ||= {}
   trackCache.progress ||= {}
   trackCache.read ||= {}
+  trackCache.history ||= []
   return trackCache
 }
 async function saveTrack() {
@@ -32,7 +35,8 @@ const SETTINGS_DEFAULTS = {
   mangaLayout: 'explorar', mangaFormat: 'mobi', dataSaver: false, disclaimerAccepted: false,
   lang: 'es',        // idioma preferido del contenido: 'es' | 'en'
   keepAwake: true,   // mantener la pantalla encendida en el lector
-  userName: ''       // nombre local para el Perfil (solo en este dispositivo)
+  userName: '',      // nombre local para el Perfil (solo en este dispositivo)
+  theme: 'tinta'     // 'tinta' | 'amoled' (negro puro)
 }
 
 /** Orden de idiomas según la preferencia del usuario. */
@@ -112,6 +116,12 @@ const api = {
     list: () => dl.listDownloads()
   },
 
+  backup: {
+    export: () => exportBackup(),
+    import: (jsonText) => importBackup(jsonText),
+    auto: () => autoBackup()
+  },
+
   track: {
     follows: async () => {
       const t = await loadTrack()
@@ -137,14 +147,44 @@ const api = {
       const f = t.follows[key]
       const num = parseFloat(p.chapterNum)
       if (f && !isNaN(num) && num > (f.lastSeenMax || 0)) { f.lastSeenMax = num; f.newCount = 0 }
+      // Historial: una entrada por serie+capítulo, la más reciente primero.
+      t.history = (t.history || []).filter((h) => !(h.key === key && String(h.chapterNum) === String(p.chapterNum)))
+      t.history.unshift({ key, title: p.title, coverUrl: p.coverUrl || '', mangaId: p.mangaId, source: p.source, chapterNum: p.chapterNum, page: p.page || 0, at: Date.now() })
+      if (t.history.length > 200) t.history.length = 200
       await saveTrack()
     },
+    history: async () => { const t = await loadTrack(); return t.history || [] },
     removeProgress: async (title) => { const t = await loadTrack(); delete t.progress[norm(title)]; await saveTrack(); return Object.values(t.progress) },
     markRead: async (title, chapterNum) => {
       const t = await loadTrack()
       const key = norm(title)
       if (!key || chapterNum == null) return
       t.read[key] = { ...(t.read[key] || {}), [String(chapterNum)]: true }
+      await saveTrack()
+    },
+    // Marca varios capítulos de golpe; devuelve el estado anterior (para Deshacer).
+    markReadMany: async (title, chapterNums) => {
+      const t = await loadTrack()
+      const key = norm(title)
+      if (!key) return {}
+      const prev = { ...(t.read[key] || {}) }
+      t.read[key] = { ...prev }
+      for (const n of chapterNums) t.read[key][String(n)] = true
+      await saveTrack()
+      return prev
+    },
+    markUnread: async (title, chapterNum) => {
+      const t = await loadTrack()
+      const key = norm(title)
+      if (!key || !t.read[key]) return
+      delete t.read[key][String(chapterNum)]
+      await saveTrack()
+    },
+    restoreRead: async (title, map) => {
+      const t = await loadTrack()
+      const key = norm(title)
+      if (!key) return
+      t.read[key] = map || {}
       await saveTrack()
     },
     readSet: async (title) => { const t = await loadTrack(); return t.read[norm(title)] || {} },
@@ -193,6 +233,13 @@ const api = {
           await KeepAwake.allowSleep()
         }
       } catch { /* plugin no disponible */ }
+    },
+    // Bloqueo de orientación dentro del lector: 'auto' | 'portrait' | 'landscape'.
+    lockOrientation: async (mode) => {
+      try {
+        if (mode === 'portrait' || mode === 'landscape') await ScreenOrientation.lock({ orientation: mode })
+        else await ScreenOrientation.unlock()
+      } catch { /* no disponible */ }
     }
   },
   email: { test: () => Promise.reject(new Error('No disponible en móvil.')) },
