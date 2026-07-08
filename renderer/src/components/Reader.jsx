@@ -148,6 +148,15 @@ export default function Reader({ manga, chapters, startIndex, startPage = 0, onC
       for (let i = 0; i < Math.min(webtoonUpto, count); i++) fetchPage(i)
     } else {
       for (const i of [pageIdx, pageIdx + 1, pageIdx + 2, pageIdx + 3]) fetchPage(i)
+      // Libera memoria: los data-URL a más de 8 páginas se descartan (al volver
+      // se re-piden y la caché de red los devuelve al instante).
+      setImgs((cur) => {
+        const lejos = Object.keys(cur).map(Number).filter((k) => k < pageIdx - 8 || k > pageIdx + 8)
+        if (!lejos.length) return cur
+        const next = { ...cur }
+        for (const k of lejos) { delete next[k]; requested.current.delete(k) }
+        return next
+      })
     }
   }, [pageIdx, count, loading, mode, webtoonUpto, fetchPage])
 

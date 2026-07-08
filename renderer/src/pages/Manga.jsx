@@ -6,7 +6,7 @@ import Cover from '../components/Cover.jsx'
 const LANGS = ['es-la', 'es', 'en']
 
 export default function Manga({ openRequest }) {
-  const { toast, settings, saveSettings, jobs, usbDrives } = useApp()
+  const { toast, settings, saveSettings, jobs } = useApp()
   const layout = settings?.mangaLayout || 'explorar'
   const lastReq = useRef(null)
 
@@ -153,12 +153,12 @@ export default function Manga({ openRequest }) {
     })
   }
 
-  async function runBulk(list, { send = false } = {}) {
+  async function runBulk(list) {
     if (!list.length) {
       toast('No hay capítulos seleccionados.', 'info')
       return
     }
-    if (list.length > 5 && !confirm(`¿Procesar ${list.length} capítulos?${send ? ' Se descargarán, convertirán y enviarán.' : ''}\n\nPodrás cancelar; los que ya tengas se saltan.`)) return
+    if (list.length > 5 && !confirm(`¿Descargar ${list.length} capítulos?\n\nPodrás cancelar; los que ya tengas se saltan.`)) return
 
     cancelRef.current = false
     const lib = await window.api.library.list()
@@ -169,18 +169,14 @@ export default function Manga({ openRequest }) {
     for (const ch of list) {
       if (cancelRef.current) break
       const title = `${selected.title} — Cap. ${ch.chapter}`
-      if (existing.has(title) && !send) {
+      if (existing.has(title)) {
         skipped++; done++
         setBulk((b) => ({ ...b, done, skipped, current: `Cap. ${ch.chapter} (ya estaba)` }))
         continue
       }
       setBulk((b) => ({ ...b, current: `Cap. ${ch.chapter}` }))
       try {
-        const res = await doDownload(ch)
-        if (send && res?.item) {
-          if (usbDrives.length) await window.api.usb.copy(res.item.id)
-          else await window.api.library.send(res.item.id)
-        }
+        await doDownload(ch)
       } catch {
         failed++
       }
@@ -189,7 +185,7 @@ export default function Manga({ openRequest }) {
     }
     setBulk((b) => ({ ...b, active: false }))
     toast(
-      cancelRef.current ? `Cancelado. ${done} procesados.` : `¡Listo! ${done - skipped - failed} ${send ? 'enviados' : 'nuevos'}, ${skipped} ya estaban, ${failed} fallidos.`,
+      cancelRef.current ? `Cancelado. ${done} procesados.` : `¡Listo! ${done - skipped - failed} nuevos, ${skipped} ya estaban, ${failed} fallidos.`,
       cancelRef.current ? 'info' : 'success',
       8000
     )
@@ -212,7 +208,7 @@ export default function Manga({ openRequest }) {
       toast('No hay capítulos en ese rango.', 'info')
       return
     }
-    runBulk(range, { send: false })
+    runBulk(range)
   }
 
   async function toggleFollow() {
@@ -253,14 +249,13 @@ export default function Manga({ openRequest }) {
     manga: selected, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected,
     dataSaver, setDataSaver, bulk, cancel: () => { cancelRef.current = true },
     mangaFormat: settings?.mangaFormat || 'mobi', setFormat: (f) => saveSettings({ mangaFormat: f }),
-    targets, kindleConnected: usbDrives.length > 0,
+    targets,
     rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange: downloadRange,
     followed, onToggleFollow: toggleFollow, readSet,
     onRead: (ch) => { const i = chapters.indexOf(ch); if (i >= 0) openReaderAt(i) },
     onDownloadOne: downloadOne,
-    onDownloadAll: () => runBulk(chapters, { send: false }),
-    onDownloadSel: () => runBulk(targets, { send: false }),
-    onSendSel: () => runBulk(targets, { send: true })
+    onDownloadAll: () => runBulk(chapters),
+    onDownloadSel: () => runBulk(targets)
   }
 
   return (
@@ -326,7 +321,6 @@ export default function Manga({ openRequest }) {
             </div>
           </div>
           <div className="gallery-side">
-            <KindleCard drives={usbDrives} />
             <ProcessQueue jobs={jobs} />
           </div>
           {selected && <FichaModal {...fichaProps} onClose={() => setSelected(null)} />}
@@ -363,7 +357,7 @@ function FichaModal(props) {
   )
 }
 
-function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, kindleConnected, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, followed, onToggleFollow, readSet = {}, onRead, onDownloadOne, onDownloadAll, onDownloadSel, onSendSel }) {
+function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSelected, dataSaver, setDataSaver, bulk, cancel, mangaFormat, setFormat, targets, rangeFrom, rangeTo, setRangeFrom, setRangeTo, onDownloadRange, followed, onToggleFollow, readSet = {}, onRead, onDownloadOne, onDownloadAll, onDownloadSel }) {
   const firstUnread = chapters.find((c) => !readSet[String(c.chapter)])
   return (
     <>
@@ -443,42 +437,19 @@ function FichaBody({ manga, chapters, loadingCh, sel, toggleCh, toggleAll, allSe
         <div className="ab-format">
           <span className="l">Formato</span>
           <select value={mangaFormat} onChange={(e) => setFormat(e.target.value)} disabled={bulk.active}>
+            <option value="pdf">PDF</option>
             <option value="mobi">MOBI</option>
             <option value="azw3">AZW3</option>
-            <option value="kfx">KFX</option>
-            <option value="pdf">PDF</option>
-            <option value="epub">EPUB</option>
           </select>
         </div>
         <label className="check inline small"><input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} disabled={bulk.active} /> Ahorro datos</label>
         <span className="ab-count">{sel.size ? `${sel.size} seleccionados` : `${chapters.length} capítulos`}</span>
         <div className="ab-spacer" />
-        <button className="btn" disabled={bulk.active || !chapters.length} onClick={onDownloadSel}>
-          {sel.size ? 'Solo descargar' : 'Descargar todo'}
-        </button>
-        <button className="btn primary" disabled={bulk.active || !chapters.length} onClick={onSendSel}>
-          {kindleConnected ? 'Enviar al Kindle · USB' : 'Enviar al Kindle · Email'}
+        <button className="btn primary" disabled={bulk.active || !chapters.length} onClick={onDownloadSel}>
+          {sel.size ? `Descargar (${sel.size})` : 'Descargar todo'}
         </button>
       </div>
     </>
-  )
-}
-
-function KindleCard({ drives }) {
-  const d = drives && drives[0]
-  const gb = d?.freeBytes ? (d.freeBytes / 1073741824).toFixed(1) + ' GB libres' : ''
-  const usedPct = d?.totalBytes ? Math.round(((d.totalBytes - d.freeBytes) / d.totalBytes) * 100) : null
-  return (
-    <div className="kindle-card">
-      <div className="kc-inner">
-        <div className="kc-icon"><i /></div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="kc-name"><span className={`kc-dot ${d ? 'on' : 'off'}`} />{d ? `Kindle (${d.label})` : 'Kindle Paperwhite'}</div>
-          <div className="kc-sub">{d ? `Conectado${gb ? ' · ' + gb : ''}` : 'No conectado · conéctalo por USB'}</div>
-          {usedPct != null && <div className="kc-bar"><div style={{ width: usedPct + '%' }} /></div>}
-        </div>
-      </div>
-    </div>
   )
 }
 

@@ -7,10 +7,9 @@ let toastSeq = 0
 
 export function AppProvider({ children }) {
   const [settings, setSettings] = useState(null)
-  const [tools, setTools] = useState(null) // { calibre, kcc, previewer }
-  const [usbDrives, setUsbDrives] = useState([])
+  const [tools, setTools] = useState(null)
   const [toasts, setToasts] = useState([])
-  const [jobs, setJobs] = useState({}) // progreso por id
+  const [jobs, setJobs] = useState({})
   const [libraryVersion, setLibraryVersion] = useState(0)
   const timers = useRef({})
 
@@ -44,17 +43,9 @@ export function AppProvider({ children }) {
     return t
   }, [])
 
-  const refreshUsb = useCallback(async () => {
-    const d = await window.api.usb.list()
-    setUsbDrives(d)
-    return d
-  }, [])
-
-  // Carga inicial + suscripción a eventos del proceso principal.
   useEffect(() => {
     reloadSettings()
     recheckTools()
-    refreshUsb()
 
     const offProgress = window.api.on('progress', (p) => {
       setJobs((prev) => {
@@ -73,27 +64,12 @@ export function AppProvider({ children }) {
     })
 
     const offLibrary = window.api.on('library:changed', () => setLibraryVersion((v) => v + 1))
-    const offWatch = window.api.on('watch:event', (ev) => toast(ev.message, ev.type || 'info', 6000))
-
-    // Sondeo ligero para detectar el Kindle al conectarlo/desconectarlo,
-    // con aviso en las transiciones (0→1 conectado, 1→0 desconectado).
-    const usbInterval = setInterval(() => {
-      window.api.usb.list().then((d) => {
-        setUsbDrives((prev) => {
-          if (prev.length === 0 && d.length > 0) toast(`Kindle conectado (${d[0].label}). Ya puedes copiar por USB.`, 'success', 6000)
-          else if (prev.length > 0 && d.length === 0) toast('Kindle desconectado.', 'info')
-          return d
-        })
-      }).catch(() => {})
-    }, 6000)
 
     return () => {
       offProgress()
       offLibrary()
-      offWatch()
-      clearInterval(usbInterval)
     }
-  }, [reloadSettings, recheckTools, refreshUsb, toast])
+  }, [reloadSettings, recheckTools])
 
   const value = {
     settings,
@@ -102,8 +78,6 @@ export function AppProvider({ children }) {
     saveSettings,
     tools,
     recheckTools,
-    usbDrives,
-    refreshUsb,
     toast,
     toasts,
     dismissToast,

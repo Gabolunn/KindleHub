@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">Tinta Manga</string>
-    <string name="title_activity_main">Tinta Manga</string>
-    <string name="package_name">com.tintamanga.app</string>
-    <string name="custom_url_scheme">com.tintamanga.app</string>
-</resources>

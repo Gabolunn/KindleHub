@@ -1,13 +1,11 @@
 import { app, BrowserWindow, shell, session } from 'electron'
 import path from 'path'
 import fs from 'fs'
-import { initSettings, getSettings } from '../services/settings.js'
+import { initSettings } from '../services/settings.js'
 import { initLibrary } from '../services/library.js'
 import { JsonStore } from '../services/store.js'
-import { registerIpc, handleWatchedFile } from './ipc.js'
-import { startWatcher, stopWatcher } from '../services/watcher.js'
+import { registerIpc } from './ipc.js'
 
-// En el bundle CJS de electron-vite, __dirname está disponible.
 let mainWindow = null
 let winStore = null
 const isDev = !!process.env.ELECTRON_RENDERER_URL
@@ -43,7 +41,7 @@ function createWindow() {
     title: 'KindleHub',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
-    frame: false, // barra de título propia, integrada al diseño
+    frame: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
       sandbox: false,
@@ -54,7 +52,6 @@ function createWindow() {
   if (st.maximized) mainWindow.maximize()
   mainWindow.on('close', saveWindowState)
 
-  // Abrir enlaces externos en el navegador del sistema.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
     return { action: 'deny' }
@@ -68,7 +65,6 @@ function createWindow() {
 }
 
 function applyProductionCsp() {
-  // En desarrollo se omite para no romper el Fast Refresh de React.
   if (isDev) return
   session.defaultSession.webRequest.onHeadersReceived((details, cb) => {
     cb({
@@ -82,28 +78,6 @@ function applyProductionCsp() {
   })
 }
 
-function autoStartWatcher() {
-  const settings = getSettings()
-  if (!settings.watchDir) return
-  try {
-    startWatcher(settings.watchDir, {
-      onFile: (filePath) => handleWatchedFile(filePath),
-      onError: (filePath, err) => {
-        const win = getMainWindow()
-        if (win && !win.isDestroyed()) {
-          win.webContents.send('watch:event', {
-            type: 'error',
-            message: `Error con ${filePath ? path.basename(filePath) : 'la carpeta'}: ${err.message}`
-          })
-        }
-      }
-    })
-  } catch (err) {
-    console.error('[watcher] no se pudo iniciar:', err.message)
-  }
-}
-
-// Una sola instancia: si ya hay una abierta, enfocarla en vez de abrir otra.
 const gotTheLock = app.requestSingleInstanceLock()
 if (!gotTheLock) {
   app.quit()
@@ -122,7 +96,6 @@ if (!gotTheLock) {
     applyProductionCsp()
     registerIpc(getMainWindow)
     createWindow()
-    autoStartWatcher()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -131,10 +104,5 @@ if (!gotTheLock) {
 }
 
 app.on('window-all-closed', () => {
-  stopWatcher()
   if (process.platform !== 'darwin') app.quit()
-})
-
-app.on('before-quit', () => {
-  stopWatcher()
 })
