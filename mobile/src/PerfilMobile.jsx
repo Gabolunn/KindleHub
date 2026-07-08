@@ -21,7 +21,7 @@ export function applyTheme(theme) {
 }
 
 /** Pestaña Perfil: tu identidad local, actividad, descargas y ajustes. */
-export default function PerfilMobile({ onOpenManga, onVerHistorial, onVerLegal }) {
+export default function PerfilMobile({ onOpenManga, onVerHistorial, onVerLegal, initialAuthMode }) {
   const { toast } = useApp()
   const [settings, setSettings] = useState(null)
   const [editingName, setEditingName] = useState(false)
@@ -41,6 +41,11 @@ export default function PerfilMobile({ onOpenManga, onVerHistorial, onVerLegal }
   const [showPass, setShowPass] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
+
+  // La bienvenida puede pedir que se abra directo en "Crear cuenta" o "Iniciar sesión".
+  useEffect(() => {
+    if (initialAuthMode === 'up' || initialAuthMode === 'in') setAuthMode(initialAuthMode)
+  }, [initialAuthMode])
 
   const load = useCallback(() => {
     window.api.settings.get().then(setSettings)

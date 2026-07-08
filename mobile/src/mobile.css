@@ -325,15 +325,32 @@ body { overscroll-behavior: none; background: var(--bg); }
 .m-about-sec p { font-size: 13px; line-height: 1.65; color: var(--muted); }
 .m-about-mail { font-family: var(--mono); color: var(--primary) !important; }
 
-/* Aviso de primer arranque */
-.m-disclaimer { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: rgba(10,7,4,.82); padding: 24px; }
-.m-disclaimer-card {
-  background: var(--sidebar); border: 1px solid var(--rule); border-radius: 4px;
-  padding: 26px 22px; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+/* Bienvenida de primer arranque */
+.m-welcome {
+  position: fixed; inset: 0; z-index: 290; background: var(--bg);
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(40px + var(--sat)) 26px calc(20px + var(--sab));
 }
-.m-disclaimer-mark { font-family: var(--serif); font-size: 42px; color: var(--primary); opacity: .8; line-height: 1; }
-.m-disclaimer-card h2 { font-size: 18px; color: var(--text); }
-.m-disclaimer-card p { font-size: 13px; line-height: 1.65; color: var(--muted); }
+.m-welcome-body { display: flex; flex-direction: column; align-items: center; text-align: center; margin: auto 0; }
+.m-welcome-seal {
+  width: 96px; height: 96px; border-radius: 22px; display: grid; place-items: center;
+  background: var(--primary); color: #f0e8d8; font-family: var(--serif); font-size: 54px; font-weight: 700;
+  box-shadow: 0 10px 40px rgba(217,73,43,.35);
+}
+.m-welcome-title { font-family: var(--serif); font-size: 40px; color: var(--text); margin-top: 18px; }
+.m-welcome-tag { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted2); margin-top: 8px; }
+.m-welcome-feats { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.m-welcome-feats li { font-size: 13.5px; color: var(--muted); }
+.m-welcome-feats li::before { content: '— '; color: var(--primary); }
+.m-welcome-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 380px; margin-top: 34px; }
+.m-welcome-btn { height: 48px; width: 100%; }
+.m-welcome-ghost { background: transparent; border: none; color: var(--text2); font-size: 14px; padding: 12px 0 2px; }
+.m-welcome-ghost:active { color: var(--primary); }
+.m-welcome-hint { font-family: var(--mono); font-size: 10px; color: var(--muted3); letter-spacing: .04em; }
+.m-welcome-legal { font-size: 11px; line-height: 1.6; color: var(--muted3); text-align: center; }
+
+/* La página legal debe poder abrirse encima de la bienvenida */
+.m-legal-page { z-index: 310; }
 
 @media (max-width: 380px) {
   .m-body .grid { grid-template-columns: repeat(2, 1fr); }

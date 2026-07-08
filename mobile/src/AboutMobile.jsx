@@ -49,21 +49,3 @@ export function AboutSections() {
   )
 }
 
-/** Aviso de primer arranque; se muestra una sola vez hasta que se acepta. */
-export function Disclaimer({ onAccept }) {
-  return (
-    <div className="m-disclaimer">
-      <div className="m-disclaimer-card">
-        <div className="m-disclaimer-mark">墨</div>
-        <h2>Antes de empezar</h2>
-        <p>
-          Tinta Manga es un lector: el contenido que muestra proviene de fuentes
-          públicas de terceros y pertenece a sus respectivos autores. La app no
-          aloja contenido, no recolecta datos personales y guarda tu progreso de
-          lectura solo en este dispositivo.
-        </p>
-        <button className="rd-cta" onClick={onAccept}>Entendido</button>
-      </div>
-    </div>
-  )
-}

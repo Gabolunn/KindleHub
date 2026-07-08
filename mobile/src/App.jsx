@@ -10,7 +10,7 @@ import ListaMobile from './ListaMobile.jsx'
 import PerfilMobile, { applyTheme } from './PerfilMobile.jsx'
 import HistorialMobile from './HistorialMobile.jsx'
 import LegalMobile from './LegalMobile.jsx'
-import { Disclaimer } from './AboutMobile.jsx'
+import WelcomeMobile from './WelcomeMobile.jsx'
 import { langsFor } from './api.js'
 
 const norm = (t) => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -27,23 +27,34 @@ export default function App() {
   const [lista, setLista] = useState(null)    // { title, items } — página "Ver todos"
   const [hist, setHist] = useState(false)     // página de historial completo
   const [legal, setLegal] = useState(null)    // 'terminos' | 'privacidad' | null
-  const [disclaimer, setDisclaimer] = useState(false)
+  const [welcome, setWelcome] = useState(false)
+  const [authIntent, setAuthIntent] = useState(null) // 'up' | 'in' — desde la bienvenida
   const [account, setAccount] = useState(null)
   const [undo, setUndo] = useState(null)      // { label, fn } — snackbar Deshacer
   const undoTimer = useRef(null)
 
-  // Aviso de primer arranque, tema, cuenta y copia de seguridad automática.
+  // Bienvenida de primer arranque, tema, cuenta y copia de seguridad automática.
   useEffect(() => {
-    window.api.settings.get().then((s) => {
-      if (!s.disclaimerAccepted) setDisclaimer(true)
+    Promise.all([
+      window.api.settings.get(),
+      window.api.account?.current().catch(() => null)
+    ]).then(([s, u]) => {
       applyTheme(s.theme)
+      setAccount(u)
+      if (!s.onboarded && !u) setWelcome(true)
+      else if (!s.onboarded) window.api.settings.set({ onboarded: true, disclaimerAccepted: true }).catch(() => {})
     }).catch(() => {})
-    window.api.account?.current().then(setAccount).catch(() => {})
     window.api.backup?.auto?.()
     // El Perfil avisa aquí cuando el usuario inicia/cierra sesión.
     window.__setAccount = setAccount
     return () => { delete window.__setAccount }
   }, [])
+
+  function finishWelcome(intent) {
+    setWelcome(false)
+    window.api.settings.set({ onboarded: true, disclaimerAccepted: true }).catch(() => {})
+    if (intent) { setAuthIntent(intent); setTab('perfil') }
+  }
 
   // Al pasar a segundo plano, sube los cambios pendientes a la nube.
   useEffect(() => {
@@ -62,20 +73,16 @@ export default function App() {
     }
     return () => { clearTimeout(undoTimer.current); delete window.__showUndo }
   }, [])
-  const acceptDisclaimer = () => {
-    setDisclaimer(false)
-    window.api.settings.set({ disclaimerAccepted: true }).catch(() => {})
-  }
-
   // Botón atrás de Android: cierra lo más "encima" primero; en Inicio minimiza
   // la app (comportamiento estándar Android) en vez de matarla.
   const backRef = useRef({})
-  backRef.current = { reader, ficha, lista, hist, legal, tab }
+  backRef.current = { reader, ficha, lista, hist, legal, welcome, tab }
   useEffect(() => {
     const sub = CapApp.addListener('backButton', () => {
       const s = backRef.current
       if (s.reader) setReader(null)
       else if (s.legal) setLegal(null)
+      else if (s.welcome) CapApp.minimizeApp().catch(() => {})
       else if (s.ficha) setFicha(null)
       else if (s.lista) setLista(null)
       else if (s.hist) setHist(false)
@@ -143,7 +150,7 @@ export default function App() {
       <div className="m-body">
         {tab === 'inicio' && <Inicio onOpenManga={openManga} onVerTodos={(title, items) => setLista({ title, items })} />}
         {tab === 'buscar' && <BuscarMobile onOpenManga={openManga} />}
-        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} onVerHistorial={() => setHist(true)} onVerLegal={(t) => setLegal(t)} />}
+        {tab === 'perfil' && <PerfilMobile onOpenManga={openManga} onVerHistorial={() => setHist(true)} onVerLegal={(t) => setLegal(t)} initialAuthMode={authIntent} />}
       </div>
 
       <nav className="m-tabs">
@@ -202,7 +209,14 @@ export default function App() {
           }}>Deshacer</button>
         </div>
       )}
-      {disclaimer && <Disclaimer onAccept={acceptDisclaimer} />}
+      {welcome && (
+        <WelcomeMobile
+          onCrearCuenta={() => finishWelcome('up')}
+          onIniciarSesion={() => finishWelcome('in')}
+          onProbar={() => finishWelcome(null)}
+          onVerLegal={(t) => setLegal(t)}
+        />
+      )}
       <Toaster />
     </div>
   )

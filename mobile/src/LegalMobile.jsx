@@ -6,7 +6,7 @@ export default function LegalMobile({ initial = 'terminos', onClose }) {
   const [tab, setTab] = useState(initial)
 
   return createPortal((
-    <div className="m-ficha">
+    <div className="m-ficha m-legal-page">
       <div className="m-ficha-top">
         <button className="rd-btn" onClick={onClose}>‹ Volver</button>
         <span className="m-lista-title">{tab === 'terminos' ? 'Términos y condiciones' : 'Política de privacidad'}</span>

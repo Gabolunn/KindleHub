@@ -73,7 +73,8 @@ const SETTINGS_DEFAULTS = {
   keepAwake: true,   // mantener la pantalla encendida en el lector
   userName: '',      // nombre local para el Perfil (solo en este dispositivo)
   theme: 'tinta',    // 'tinta' | 'amoled' (negro puro)
-  adultContent: false // +18: solo puede activarse con sesión iniciada
+  adultContent: false, // +18: solo puede activarse con sesión iniciada
+  onboarded: false   // ya pasó por la pantalla de bienvenida
 }
 
 /** Orden de idiomas según la preferencia del usuario. */
